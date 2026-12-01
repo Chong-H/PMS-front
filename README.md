@@ -1,6 +1,6 @@
-# PMS-front
+# PassEPEE
 ## About this  project
-this is the front-end of my PMS system;
+This is the front end for PassEPEE.
 
 ### Safty
 the communication between front and end is encrypted with aes

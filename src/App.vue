@@ -1,349 +1,415 @@
 <script setup lang="ts">
-import { ref, onMounted, onUnmounted } from 'vue';
-import { RouterLink, RouterView } from 'vue-router'
+import { computed, ref, watch } from 'vue'
+import { RouterLink, RouterView, useRoute } from 'vue-router'
+import { FolderOpen, House, Info, Moon, Plus, Search, Settings, ShieldCheck, Sun } from '@lucide/vue'
+import { darkTheme, NConfigProvider, NDialogProvider, NMessageProvider, zhCN } from 'naive-ui'
+import { blackGreenThemeOverrides, lightGreenThemeOverrides } from '@/theme'
+import AppSplash from '@/components/AppSplash.vue'
+import appConfig from '../src-tauri/tauri.conf.json'
 
-const sidebarOpen = ref(false);
-const isMobile = ref(false);
-const isDesktop = ref(false);
+const appName = appConfig.productName
 
-function checkWidth() {
-  isMobile.value = window.innerWidth < 768;
-  isDesktop.value = window.innerWidth > 1200;
-  if (isDesktop.value) {
-    sidebarOpen.value = true;
+const navItems = [
+  { to: '/', label: '首页', shortLabel: '首页', icon: House },
+  { to: '/Browse', label: '浏览账号', shortLabel: '浏览', icon: FolderOpen },
+  { to: '/Queryview', label: '查询账号', shortLabel: '查询', icon: Search },
+  { to: '/add-account', label: '新增账号', shortLabel: '新增', icon: Plus },
+  { to: '/settings', label: '设置', shortLabel: '设置', icon: Settings },
+]
+
+type Theme = 'dark' | 'light'
+
+const themeStorageKey = 'pms-theme'
+
+function readTheme(): Theme {
+  try {
+    return localStorage.getItem(themeStorageKey) === 'light' ? 'light' : 'dark'
+  } catch {
+    return 'dark'
   }
 }
 
-function toggleSidebar() {
-  sidebarOpen.value = !sidebarOpen.value;
+const theme = ref<Theme>(readTheme())
+const isDark = computed(() => theme.value === 'dark')
+const themeToggleLabel = computed(() => isDark.value ? '切换到白绿配色' : '切换到黑绿配色')
+const themeToggleIcon = computed(() => isDark.value ? Sun : Moon)
+
+function toggleTheme() {
+  theme.value = isDark.value ? 'light' : 'dark'
 }
 
-function handleNavClick() {
-  if (isMobile.value) {
-    sidebarOpen.value = false;
+watch(theme, (value) => {
+  document.documentElement.dataset.pmsTheme = value
+  try {
+    localStorage.setItem(themeStorageKey, value)
+  } catch {
+    // The selected palette still applies for the current session.
   }
-}
+}, { immediate: true })
 
-onMounted(() => {
-  checkWidth();
-  window.addEventListener('resize', checkWidth);
-});
+const route = useRoute()
+const content = ref<HTMLElement | null>(null)
+const showSplash = ref(true)
 
-onUnmounted(() => {
-  window.removeEventListener('resize', checkWidth);
-});
+watch(() => route.path, () => {
+  content.value?.scrollTo({ top: 0 })
+  content.value?.focus({ preventScroll: true })
+}, { flush: 'post' })
 </script>
 
-
 <template>
-  <div class="app-shell">
-    <!-- 切换按钮 -->
-    <button class="menu-toggle" @click="toggleSidebar" v-if="!sidebarOpen">☰</button>
+  <n-config-provider
+    :locale="zhCN"
+    :theme="isDark ? darkTheme : null"
+    :theme-overrides="isDark ? blackGreenThemeOverrides : lightGreenThemeOverrides"
+  >
+    <n-message-provider placement="top" :max="3">
+      <n-dialog-provider>
+        <Transition name="splash">
+          <AppSplash v-if="showSplash" @complete="showSplash = false" />
+        </Transition>
+        <div class="app-shell" :inert="showSplash">
+          <aside class="desktop-rail" aria-label="应用导航">
+            <RouterLink to="/" class="brand" :aria-label="`${appName} 首页`">
+              <span class="brand-icon"><ShieldCheck :size="22" aria-hidden="true" /></span>
+              <span class="brand-text"><strong>{{ appName }}</strong><span>账号管理</span></span>
+            </RouterLink>
 
-    <!-- 侧边栏抽屉 -->
-    <aside class="sidebar" :class="{ open: sidebarOpen }">
-      <div class="sidebar-header">
-        <div class="sidebar-brand">
-          <div class="brand-badge">P</div>
-          <div>
-            <div class="brand-title">PMS System</div>
-            <div class="brand-subtitle">Secure vault</div>
-          </div>
+            <nav class="desktop-nav" aria-label="主导航">
+              <RouterLink
+                v-for="item in navItems"
+                :key="item.to"
+                :to="item.to"
+                class="rail-link"
+                exact-active-class="is-active"
+              >
+                <component :is="item.icon" :size="19" :stroke-width="1.8" aria-hidden="true" />
+                {{ item.label }}
+              </RouterLink>
+            </nav>
+
+            <div class="rail-footer">
+              <button
+                type="button"
+                class="rail-link rail-theme-toggle"
+                :aria-label="themeToggleLabel"
+                :title="themeToggleLabel"
+                @click="toggleTheme"
+              >
+                <component :is="themeToggleIcon" :size="18" :stroke-width="1.8" aria-hidden="true" />
+                {{ isDark ? '切换白绿' : '切换黑绿' }}
+              </button>
+              <RouterLink to="/about" class="rail-link" exact-active-class="is-active">
+                <Info :size="18" :stroke-width="1.8" aria-hidden="true" />
+                关于 {{ appName }}
+              </RouterLink>
+            </div>
+          </aside>
+
+          <header class="mobile-brand">
+            <RouterLink to="/" class="brand" :aria-label="`${appName} 首页`">
+              <span class="brand-icon"><ShieldCheck :size="20" aria-hidden="true" /></span>
+              <span class="brand-text"><strong>{{ appName }}</strong></span>
+            </RouterLink>
+            <div class="mobile-header-actions">
+              <button
+                type="button"
+                class="mobile-header-action"
+                :aria-label="themeToggleLabel"
+                :title="themeToggleLabel"
+                @click="toggleTheme"
+              >
+                <component :is="themeToggleIcon" :size="21" :stroke-width="1.8" aria-hidden="true" />
+              </button>
+              <RouterLink to="/about" class="mobile-header-action mobile-about" :aria-label="`关于 ${appName}`">
+                <Info :size="21" aria-hidden="true" />
+              </RouterLink>
+            </div>
+          </header>
+
+          <main ref="content" id="app-content" class="app-content" tabindex="-1">
+            <div class="content-frame">
+              <RouterView />
+            </div>
+          </main>
+
+          <nav class="mobile-nav" aria-label="主导航">
+            <RouterLink
+              v-for="item in navItems"
+              :key="item.to"
+              :to="item.to"
+              :aria-label="item.label"
+              class="tab-link"
+              exact-active-class="is-active"
+            >
+              <span class="tab-icon">
+                <component :is="item.icon" :size="20" :stroke-width="1.85" aria-hidden="true" />
+              </span>
+              <span>{{ item.shortLabel }}</span>
+            </RouterLink>
+          </nav>
         </div>
-        <button class="close-btn" @click="sidebarOpen = false" v-if="!isDesktop">✕</button>
-      </div>
-
-      <nav class="nav-list">
-        <RouterLink to="/" class="menu-item" @click="handleNavClick">🏠 Dashboard</RouterLink>
-        <RouterLink to="/add-account" class="menu-item" @click="handleNavClick">➕ Add Acc</RouterLink>
-        <RouterLink to="/Queryview" class="menu-item" @click="handleNavClick">🔍 Query</RouterLink>
-        <RouterLink to="/Browse" class="menu-item" @click="handleNavClick">📂 Browse</RouterLink>
-        <RouterLink to="/settings" class="menu-item" @click="handleNavClick">⚙️ Settings</RouterLink>
-      </nav>
-
-      <div class="sidebar-footer">
-        <div class="footer-pill">© 2026 PMS</div>
-      </div>
-    </aside>
-
-    <!-- 遮罩层（手机端点击关闭） -->
-    <div v-if="sidebarOpen && isMobile" class="backdrop" @click="sidebarOpen = false" />
-
-    <div class="main-panel">
-      
-      <main class="content-area">
-        <n-message-provider>
-          <RouterView />
-        </n-message-provider>
-      </main>
-    </div>
-  </div>
+      </n-dialog-provider>
+    </n-message-provider>
+  </n-config-provider>
 </template>
 
-
-
 <style scoped>
-/* ── 全局容器 ── */
+.splash-leave-active {
+  pointer-events: none;
+  transition: opacity 230ms ease-out;
+}
+
+.splash-leave-to {
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .splash-leave-active {
+    transition: none;
+  }
+}
+
 .app-shell {
-  display: flex;
-  height: 100vh;
-  background: transparent;
-  overflow: hidden; 
-}
-
-/* ── 切换按钮 ── */
-.menu-toggle {
-  position: fixed;
-  top: 18px;
-  left: 18px;
-  z-index: 1001;
-  width: 40px;
-  height: 40px;
-  border: none;
-  border-radius: 10px;
-  background: #0f172a;
-  color: white;
-  font-size: 1.3rem;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: background 0.2s;
-  box-shadow: 0 4px 12px rgba(0,0,0,0.15);
-}
-
-.menu-toggle:hover {
-  background: #1e293b;
-}
-
-/* ── 侧边栏（桌面端：流式推入；手机端：浮层） ── */
-.sidebar {
-  --sidebar-width: 280px;
-  width: var(--sidebar-width);
-  min-height: 100vh;
-  background: linear-gradient(180deg, #0f172a 0%, #111827 100%);
-  color: #e2e8f0;
-  padding: 24px 16px;
-  display: flex;
-  flex-direction: column;
-  gap: 24px;
-  flex-shrink: 0;
-  transition: margin-left 0.3s ease;
-}
-
-/* 关闭时向左滑出（仅非桌面端） */
-@media (max-width: 1200px) {
-  .sidebar {
-    --sidebar-width: 248px;
-  }
-
-  .sidebar:not(.open) {
-    margin-left: calc(0px - var(--sidebar-width));
-  }
-}
-
-/* 桌面端 > 1200px：侧边栏常驻，☰ 按钮隐藏 */
-@media (min-width: 1201px) {
-  .sidebar {
-    margin-left: 0 !important;
-  }
-
-  .menu-toggle {
-    display: none !important;
-  }
-}
-
-/* 手机端用固定浮层 + 遮罩 */
-@media (max-width: 767px) {
-  .sidebar {
-    --sidebar-width: min(78vw, 240px);
-    position: fixed;
-    top: 0;
-    left: 0;
-    z-index: 1002;
-    width: var(--sidebar-width);
-    height: 100vh;
-    transform: translateX(-100%);
-    transition: transform 0.3s ease;
-    margin-left: 0 !important;
-    padding-top: calc(24px + env(safe-area-inset-top, 12px));
-  }
-
-  .sidebar.open {
-    transform: translateX(0);
-  }
-}
-
-.sidebar-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.sidebar-brand {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.brand-badge {
-  width: 42px;
-  height: 42px;
-  border-radius: 12px;
   display: grid;
-  place-items: center;
-  font-weight: 700;
-  background: linear-gradient(135deg, #60a5fa, #2563eb);
-  color: white;
+  grid-template-columns: 178px minmax(0, 1fr);
+  height: 100vh;
+  height: 100dvh;
+  background: var(--pms-bg);
 }
 
-.brand-title {
-  font-weight: 700;
-  color: white;
-}
-
-.brand-subtitle {
-  font-size: 0.8rem;
-  color: #94a3b8;
-}
-
-.close-btn {
-  background: none;
-  border: none;
-  color: #94a3b8;
-  font-size: 1.1rem;
-  cursor: pointer;
-  padding: 6px;
-  border-radius: 6px;
-  transition: background 0.2s;
-}
-
-.close-btn:hover {
-  background: rgba(255,255,255,0.1);
-  color: white;
-}
-
-/* ── 导航 ── */
-.nav-list {
+.desktop-rail {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-}
-
-.menu-item {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 11px 12px;
-  border-radius: 12px;
-  color: #cbd5e1;
-  text-decoration: none;
-  transition: all 0.2s ease;
-}
-
-.menu-item:hover {
-  background: rgba(255,255,255,0.08);
-  color: white;
-}
-
-.router-link-active {
-  background: linear-gradient(90deg, rgba(37, 99, 235, 0.26), rgba(96, 165, 250, 0.22));
-  color: white;
-  font-weight: 600;
-}
-
-/* ── 脚注 ── */
-.sidebar-footer {
-  margin-top: auto;
-}
-
-.footer-pill {
-  padding: 10px 12px;
-  border-radius: 999px;
-  text-align: center;
-  color: #94a3b8;
-  background: rgba(255,255,255,0.05);
-  font-size: 0.78rem;
-}
-
-/* ── 遮罩层（仅手机端） ── */
-.backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 1001;
-  background: rgba(0,0,0,0.35);
-}
-
-/* ── 主面板 ── */
-.main-panel {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  padding: 24px;
-  min-width: 0;
   min-height: 0;
+  gap: 28px;
+  padding: 25px 12px 12px;
+  color: var(--pms-text);
+  background: var(--pms-surface);
+  border-right: 1px solid var(--pms-line);
 }
 
-.topbar {
-  display: flex;
+.brand {
+  display: inline-flex;
   align-items: center;
-  justify-content: space-between;
-  margin-bottom: 20px;
-  padding: 18px 24px;
-  padding-left: 70px;
-  border-radius: 18px;
-  background: rgba(255,255,255,0.8);
-  border: 1px solid rgba(226,232,240,0.9);
-  box-shadow: 0 10px 30px rgba(15,23,42,0.05);
+  gap: 11px;
+  text-decoration: none;
+  color: inherit;
 }
 
-.topbar h1 {
-  margin: 0;
-  font-size: 1.2rem;
-  color: #0f172a;
+.desktop-rail .brand {
+  padding-inline: 8px;
 }
 
-.topbar-badge {
-  padding: 8px 12px;
-  border-radius: 999px;
-  background: #eff6ff;
-  color: #2563eb;
-  font-weight: 600;
+.brand-icon {
+  display: grid;
+  flex: 0 0 auto;
+  width: 37px;
+  height: 37px;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--pms-subtle);
+  color: var(--pms-accent);
 }
 
-.content-area {
-  flex: 1;
+.brand-text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.brand-text strong {
+  font-size: 19px;
+  line-height: 1.15;
+  letter-spacing: 0.01em;
+}
+
+.brand-text > span {
+  color: var(--pms-muted);
+  font-size: 12px;
+}
+
+.desktop-nav {
+  display: grid;
+  align-content: start;
+  gap: 5px;
   min-height: 0;
   overflow-y: auto;
+  padding: 3px;
 }
 
-/* ── 响应式 ── */
-@media (max-width: 768px) {
-  .main-panel {
-    padding: 62px 12px 16px;
+.rail-link {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 8px 11px;
+  border-radius: 999px;
+  color: var(--pms-muted);
+  font-weight: 550;
+  text-decoration: none;
+}
+
+.rail-link:hover {
+  color: var(--pms-text);
+  background: var(--pms-subtle);
+}
+
+.rail-link.is-active {
+  color: var(--pms-accent);
+  background: var(--pms-accent-soft);
+  font-weight: 700;
+}
+
+.rail-footer {
+  margin-top: auto;
+  padding: 11px 3px 3px;
+  border-top: 1px solid var(--pms-line);
+}
+
+.rail-theme-toggle {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  text-align: start;
+  cursor: pointer;
+}
+
+.app-content {
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior-y: contain;
+  padding: 30px clamp(20px, 3vw, 46px) 36px;
+}
+
+.app-content:focus {
+  outline: none;
+}
+
+.content-frame {
+  max-width: 1120px;
+  margin-inline: auto;
+}
+
+.mobile-brand,
+.mobile-nav {
+  display: none;
+}
+
+@media (min-width: 1050px) {
+  .app-shell {
+    grid-template-columns: 214px minmax(0, 1fr);
   }
 
-  .topbar {
-    padding: 12px 16px;
-    padding-left: 60px;
-    margin-bottom: 12px;
+  .desktop-rail {
+    padding-inline: 16px;
   }
 
-  .topbar h1 {
-    font-size: 1rem;
+  .app-content {
+    padding-top: 36px;
+  }
+}
+
+@media (max-width: 650px) {
+  .app-shell {
+    grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr);
   }
 
-  .topbar-badge {
-    padding: 4px 10px;
-    font-size: 0.75rem;
+  .desktop-rail {
+    display: none;
   }
 
-  .menu-toggle {
-    top: 12px;
-    left: 12px;
-    width: 40px;
-    height: 40px;
-    font-size: 1.1rem;
+  .mobile-brand {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-shrink: 0;
+    min-height: 60px;
+    padding: max(7px, env(safe-area-inset-top)) max(17px, env(safe-area-inset-right))
+      7px max(17px, env(safe-area-inset-left));
+    border-bottom: 1px solid var(--pms-line);
+    background: var(--pms-bg);
+  }
+
+  .mobile-brand .brand {
+    color: var(--pms-text);
+  }
+
+  .mobile-brand .brand-icon {
+    width: 35px;
+    height: 35px;
+  }
+
+  .mobile-header-actions {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+  }
+
+  .mobile-header-action {
+    display: grid;
+    width: 44px;
+    height: 44px;
+    place-items: center;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--pms-muted);
+    cursor: pointer;
+  }
+
+  .mobile-header-action:hover {
+    color: var(--pms-text);
+    background: var(--pms-subtle);
+  }
+
+  .mobile-about[aria-current="page"] {
+    color: var(--pms-accent);
+    background: var(--pms-accent-soft);
+  }
+
+  .app-content {
+    padding: 24px max(17px, env(safe-area-inset-right)) 26px max(17px, env(safe-area-inset-left));
+  }
+
+  .mobile-nav {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    padding: 5px max(3px, env(safe-area-inset-right))
+      max(5px, env(safe-area-inset-bottom)) max(3px, env(safe-area-inset-left));
+    border-top: 1px solid var(--pms-line);
+    background: var(--pms-surface);
+  }
+
+  .tab-link {
+    display: grid;
+    justify-items: center;
+    align-content: center;
+    gap: 2px;
+    min-height: 53px;
+    border-radius: 14px;
+    color: var(--pms-muted);
+    font-size: 12px;
+    font-weight: 550;
+    text-decoration: none;
+  }
+
+  .tab-link.is-active {
+    color: var(--pms-accent);
+    font-weight: 700;
+  }
+
+  .tab-icon {
+    display: grid;
+    width: 46px;
+    height: 29px;
+    place-items: center;
+    border-radius: 999px;
+  }
+
+  .tab-link.is-active .tab-icon svg {
+    stroke-width: 2.2;
   }
 }
 </style>

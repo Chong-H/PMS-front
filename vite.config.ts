@@ -14,7 +14,8 @@ export default defineConfig({
   plugins: [
     vue(),
     vueJsx(),
-    vueDevTools(),
+    // The floating inspector overlaps the bottom navigation in narrow previews.
+    process.env.PMS_VUE_DEVTOOLS === '1' && vueDevTools(),
     tailwindcss()
   ],
   resolve: {

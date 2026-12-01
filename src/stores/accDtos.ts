@@ -1,12 +1,27 @@
-// src/stores/accDtos.ts
-import { defineStore } from 'pinia';
-import type { AccountDto } from '@/pojo/AccountDto'; // 假设你有 AccountDto 类型定义
-import { getAllAccAPI } from '@/api';
-
+import { defineStore } from 'pinia'
+import { loadAccountsFromCache, saveAccountsToCache } from '@/api'
+import type { AccountDto } from '@/pojo/AccountDto'
 
 export const useAccDtosStore = defineStore('accDtos', {
-    state: () => ({
-      accDtos: [] as AccountDto[], // 定义 state，仅存储 AccDtos 数据
-      accFiltered: [] as AccountDto[], // 存储过滤后的数据
-    }),
-  });
+  state: () => ({
+    accDtos: [] as AccountDto[],
+  }),
+  actions: {
+    restoreCache() {
+      const cached = loadAccountsFromCache()
+      if (!Array.isArray(cached)) return false
+      this.accDtos = cached
+      return true
+    },
+    replaceAccounts(accounts: AccountDto[]) {
+      this.accDtos = accounts
+      saveAccountsToCache(accounts)
+    },
+    updateAccount(account: AccountDto) {
+      this.replaceAccounts(this.accDtos.map((current) => current.id === account.id ? account : current))
+    },
+    removeAccount(id: number) {
+      this.replaceAccounts(this.accDtos.filter((account) => account.id !== id))
+    },
+  },
+})

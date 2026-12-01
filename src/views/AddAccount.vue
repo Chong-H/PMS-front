@@ -1,48 +1,62 @@
 <template>
-  <div class="page-shell">
-    <n-card class="card-panel hero-card" bordered>
-      <div class="hero-top">
-        <div>
-          <p class="eyebrow">New Account</p>
-          <h2 class="page-title">Add Account</h2>
-          <p class="page-subtitle">Create a new credential entry in the vault.</p>
+  <section class="workspace-page">
+    <PageHeader title="新增账号" description="填写账号信息，可按分类管理。">
+      <template #actions>
+        <RouterLink to="/Browse" custom v-slot="{ href, navigate }">
+          <n-button tag="a" :href="href" secondary @click="navigate">
+            <template #icon><ArrowLeft :size="16" /></template>
+            返回账号库
+          </n-button>
+        </RouterLink>
+      </template>
+    </PageHeader>
+
+    <n-card class="content-card account-form-card">
+      <n-form label-placement="top" :disabled="submitting" @submit.prevent="handleSubmit">
+        <AccountFields
+          v-model:web="form.web"
+          v-model:acc="form.acc"
+          v-model:pin="form.pin"
+          v-model:description="form.description"
+          v-model:classify="form.classify"
+        >
+          <template #passwordTools>
+            <div class="generator">
+              <span id="password-generator-label"><KeyRound :size="15" aria-hidden="true" /> 生成密码</span>
+              <div class="generator-actions" role="group" aria-labelledby="password-generator-label">
+                <n-button size="small" secondary @click="fillPin('digits')">10 位数字</n-button>
+                <n-button size="small" secondary @click="fillPin('mixed')">10 位混合</n-button>
+                <n-button size="small" secondary @click="fillPin('2fa')">2FA 密钥</n-button>
+              </div>
+            </div>
+          </template>
+        </AccountFields>
+
+        <div class="section-actions form-footer">
+          <n-button @click="handleReset">清空表单</n-button>
+          <n-button type="primary" attr-type="submit" :loading="submitting">
+            <template #icon><Plus :size="17" /></template>
+            保存账号
+          </n-button>
         </div>
-      </div>
-
-      <div class="form-grid">
-        <n-input v-model:value="form.web" placeholder="Web / App name" />
-        <n-input v-model:value="form.acc" placeholder="Account / Username" />
-        <n-input v-model:value="form.pin" placeholder="Password" />
-        <n-input v-model:value="form.description" placeholder="Description" />
-        <n-input v-model:value="form.classify" placeholder="Classify" />
-      </div>
-
-      <div class="gen-actions">
-        <span class="gen-label">Generate password:</span>
-        <n-button size="small" @click="fillPin('2fa')">2FA Secret</n-button>
-        <n-button size="small" @click="fillPin('digits')">10 Digits</n-button>
-        <n-button size="small" @click="fillPin('mixed')">10 Mixed</n-button>
-      </div>
-
-      <div class="form-actions">
-        <n-button type="primary" size="large" @click="handleSubmit" :loading="submitting">
-          Add Account
-        </n-button>
-        <n-button size="large" @click="handleReset">Reset</n-button>
-      </div>
+      </n-form>
     </n-card>
-  </div>
+  </section>
 </template>
 
 <script setup lang="ts">
 import { reactive, ref } from 'vue';
-import { NButton, NCard, NInput } from 'naive-ui';
+import { NButton, NCard, NForm, useMessage } from 'naive-ui';
+import { ArrowLeft, KeyRound, Plus } from '@lucide/vue';
+import AccountFields from '@/components/AccountFields.vue';
+import PageHeader from '@/components/PageHeader.vue';
 import { addAccountAPI } from '@/api';
 import { store } from '@/stores/storeAuth';
 import { encrypt } from '@/stores/decode';
-import { useRouter } from 'vue-router';
+import { RouterLink, useRouter } from 'vue-router';
 
 const router = useRouter();
+const message = useMessage();
 const submitting = ref(false);
 
 const form = reactive({
@@ -54,8 +68,9 @@ const form = reactive({
 });
 
 async function handleSubmit() {
+  if (submitting.value) return;
   if (!store.aeskey) {
-    alert('未配置 AES 密钥，无法加密');
+    message.warning('请先在设置中选择 AES 密钥');
     return;
   }
 
@@ -69,12 +84,12 @@ async function handleSubmit() {
       description: form.description || null,
       classify: form.classify || null,
     });
-    alert('Account added successfully');
+    message.success('账号已保存');
     handleReset();
-    router.push('/Browse');
+    void router.push('/Browse');
   } catch (error) {
     console.error('新增账号失败:', error);
-    alert(`Add failed: ${(error as Error).message}`);
+    message.error('新增失败，请检查服务器配置或稍后重试');
   } finally {
     submitting.value = false;
   }
@@ -148,36 +163,34 @@ function handleReset() {
 </script>
 
 <style scoped>
-.hero-card {
-  padding: 24px;
+.account-form-card {
+  max-width: 760px;
 }
 
-.hero-top {
-  margin-bottom: 20px;
-}
-
-.form-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 14px;
-  margin-bottom: 24px;
-}
-
-.gen-actions {
+.generator {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
-  margin-bottom: 24px;
+  gap: 7px 11px;
 }
 
-.gen-label {
+.generator > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--pms-muted);
   font-size: 13px;
-  opacity: 0.75;
 }
 
-.form-actions {
+.generator-actions {
   display: flex;
-  gap: 12px;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.form-footer {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--pms-line);
 }
 </style>

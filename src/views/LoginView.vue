@@ -1,47 +1,61 @@
 <template>
-  <div class="page-shell">
-    <n-card class="card-panel form-card" bordered>
-      <p class="eyebrow">Authentication</p>
-      <h2 class="page-title">Please Log In</h2>
-      <p class="page-subtitle">Enter your verification code and the preferred encryption mode.</p>
-
-      <n-space vertical size="large">
-        <div class="field-block">
-          <label>Verification code</label>
-          <n-input v-model:value="inputValue" placeholder="Input verification code" />
+  <section class="workspace-page login-view">
+    <PageHeader title="登录" description="输入验证码和所使用的加密算法。" />
+    <n-card class="content-card">
+      <n-form label-placement="top" @submit.prevent="handleVerify">
+        <div class="login-fields">
+          <n-form-item label="验证码" :label-props="{ for: 'login-code' }" :show-feedback="false">
+            <n-input
+              v-model:value="inputValue"
+              :input-props="{ id: 'login-code', autocomplete: 'one-time-code' }"
+              placeholder="输入验证码"
+            />
+          </n-form-item>
+          <n-form-item label="加密算法" :label-props="{ for: 'login-algorithm' }" :show-feedback="false">
+            <n-input
+              v-model:value="DecodeSignal"
+              :input-props="{ id: 'login-algorithm', spellcheck: false }"
+              placeholder="输入加密算法"
+            />
+          </n-form-item>
         </div>
-
-        <div class="field-block">
-          <label>Encryption algorithm</label>
-          <n-input v-model:value="DecodeSignal" placeholder="Input algorithm" />
+        <div class="section-actions login-actions">
+          <n-button type="primary" attr-type="submit">提交</n-button>
         </div>
-
-        <n-button type="primary" @click="handleVerify">Submit</n-button>
-      </n-space>
+      </n-form>
     </n-card>
-  </div>
+  </section>
 </template>
 
 <script setup lang="ts">
 import { ref } from 'vue';
-import { NButton, NCard, NInput, NSpace } from 'naive-ui';
+import { NButton, NCard, NForm, NFormItem, NInput, useMessage } from 'naive-ui';
+import PageHeader from '@/components/PageHeader.vue';
 import { store } from '@/stores/storeAuth';
 
+const message = useMessage();
 const inputValue = ref('');
 const DecodeSignal = ref('');
 
 function handleVerify() {
   store.VFcode = inputValue.value;
   store.DECScode = DecodeSignal.value === 'aes' ? 'SKeySKeySKeySKey' : 'SKeiSKeiSKeiSKei';
-  alert('submit successfully');
+  message.success('已提交');
 }
 </script>
 
 <style scoped>
-.form-card {
-  padding: 24px;
-  max-width: 560px;
-  margin: 0 auto;
+.login-view {
+  max-width: 480px;
+  margin-inline: auto;
+}
+
+.login-fields {
+  display: grid;
+  gap: 15px;
+}
+
+.login-actions {
+  margin-top: 18px;
 }
 </style>
-  

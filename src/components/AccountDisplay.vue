@@ -1,395 +1,614 @@
-<template>
-  <div class="account-card">
-    <div class="account-header">
-      <div>
-        <h3>{{ AccDto.web || 'Unnamed account' }}</h3>
-      </div>
-      <span class="meta-badge">{{ AccDto.classify || 'General' }}</span>
-    </div>
-
-    <p v-if="revealed"><strong>Account:</strong> {{ resolveValue(AccDto.acc) }}</p>
-    <p v-if="revealed"><strong>Pin:</strong> {{ resolveValue(AccDto.pin) }}</p>
-    <p v-if="AccDto.description?.trim()"><strong>Description:</strong> {{ AccDto.description }}</p>
-
-    <!-- 2FA 账号：显示 TOTP 验证码 + Copy 按钮 -->
-    <div v-if="isTwoFactor" class="totp-block">
-      <strong>TOTP:</strong>
-      <span class="totp-code" :class="{ 'totp-expired': !totpValid }">{{ totpCode || '—' }}</span>
-      <n-button size="small" @click="copyTotp" :disabled="!totpCode">Copy</n-button>
-    </div>
-
-    <div class="actions">
-      <n-button size="small" @click="toggleReveal">{{ revealed ? '隐藏' : '查看' }}</n-button>
-      <n-button size="small" @click="openEditModal">Edit</n-button>
-      <n-button size="small" type="error" @click="handleDelete">Delete</n-button>
-    </div>
-
-    <!-- 编辑弹窗表单 -->
-    <n-modal
-      v-model:show="editModalVisible"
-      preset="card"
-      :title="`编辑账号 #${props.AccDto.id ?? ''}`"
-      style="width: 520px; max-width: 90vw"
-      :bordered="false"
-    >
-      <n-form label-placement="top">
-        <n-form-item label="Web / App 名称">
-          <n-input v-model:value="editForm.web" />
-        </n-form-item>
-        <n-form-item label="Account / 用户名">
-          <n-input v-model:value="editForm.acc" />
-        </n-form-item>
-        <n-form-item label="Pin / 密码">
-          <n-input v-model:value="editForm.pin" type="password" show-password-on="click" />
-        </n-form-item>
-        <n-form-item label="Description（明文，不加密）">
-          <n-input v-model:value="editForm.description" />
-        </n-form-item>
-        <n-form-item label="Classify / 分类">
-          <n-input v-model:value="editForm.classify" />
-        </n-form-item>
-      </n-form>
-      <template #footer>
-        <div class="edit-footer">
-          <n-button @click="cancelEdit">取消</n-button>
-          <n-button type="primary" :loading="editSubmitting" @click="submitEdit">
-            保存
-          </n-button>
-        </div>
-      </template>
-    </n-modal>
-  </div>
-</template>
-
 <script setup lang="ts">
-import { ref, computed, reactive, onMounted, onUnmounted } from 'vue';
-import { NButton, useMessage } from 'naive-ui';
-import type { AccountDto } from '@/pojo/AccountDto';
-import { store } from '@/stores/storeAuth';
-import { decrypt, encrypt } from '@/stores/decode';
-import { deleteAccountAPI, updateAccountAPI } from '@/api';
-import { generateTOTP } from '@/lib/totp';
+import { computed, reactive, ref, watch } from 'vue'
+import { Copy, Ellipsis, Eye, KeyRound, Pencil, ShieldCheck, Trash2 } from '@lucide/vue'
+import { NButton, NDrawer, NDrawerContent, NDropdown, NForm, NTag, useMessage } from 'naive-ui'
+import type { DropdownOption } from 'naive-ui'
+import { deleteAccountAPI, updateAccountAPI } from '@/api'
+import { generateTOTP } from '@/lib/totp'
+import type { AccountDto } from '@/pojo/AccountDto'
+import { useAccDtosStore } from '@/stores/accDtos'
+import { decrypt, encrypt } from '@/stores/decode'
+import { store } from '@/stores/storeAuth'
+import AccountFields from './AccountFields.vue'
+import CountdownProgress from './CountdownProgress.vue'
 
-interface Props {
-  AccDto: AccountDto;
-}
+const props = defineProps<{ account: AccountDto }>()
+const emit = defineEmits<{ changed: [] }>()
 
-const props = defineProps<Props>();
-const emit = defineEmits<{ (e: 'deleted', id: number): void; (e: 'updated'): void }>();
+const message = useMessage()
+const accounts = useAccDtosStore()
 
-const message = useMessage();
-const revealed = ref(false);
+const accountName = computed(() => props.account.web || '未命名账号')
+const isTwoFactor = computed(() => props.account.classify?.trim().toLowerCase() === '2fa')
+const pinLabel = computed(() => isTwoFactor.value ? '2FA 密钥' : '密码')
+const totpCode = ref('')
+const totpValid = ref(true)
 
-// 编辑弹窗状态
-const editModalVisible = ref(false);
-const editSubmitting = ref(false);
-const editForm = reactive({
-  web: '',
-  acc: '',
-  pin: '',
-  description: '',
-  classify: '',
-});
-// 保存打开弹窗时的原始数据，用于对比是否有变化
-const originalEditData = reactive({
-  web: '',
-  acc: '',
-  pin: '',
-  description: '',
-  classify: '',
-});
+const actionsOpen = ref(false)
+const drawerOpen = ref(false)
+const drawerMode = ref<'details' | 'edit' | 'delete'>('details')
+const drawerTitles = { details: '账号详情', edit: '编辑账号', delete: '删除账号' }
+const drawerTitle = computed(() => drawerTitles[drawerMode.value])
+const detailsReady = ref(false)
+const deleteReady = ref(false)
+const editSubmitting = ref(false)
+const deleteSubmitting = ref(false)
+const drawerSubmitting = computed(() => editSubmitting.value || deleteSubmitting.value)
+const detailsBody = ref<HTMLElement | null>(null)
+const editForm = reactive({ web: '', acc: '', pin: '', description: '', classify: '' })
+const originalEditData = { ...editForm }
+const accountActions: DropdownOption[] = [
+  { label: '编辑账号', key: 'edit' },
+  { label: '删除账号', key: 'delete', props: { style: { color: 'var(--pms-danger)' } } },
+]
 
-// 判断是否为 2FA 账号（classify 为 2fa，大小写不敏感）
-const isTwoFactor = computed(() => props.AccDto.classify?.trim().toLowerCase() === '2fa');
-
-const totpCode = ref('');
-const totpValid = ref(true);
-
-function toggleReveal() {
-  revealed.value = !revealed.value;
-}
-
-/** 解密 key：纯 AES key（不再使用 classify 派生） */
-function getDecryptKey(): string {
-  return store.aeskey ?? '';
-}
-
-function resolveValue(value: string | null | undefined) {
-  if (!store.aeskey) return 'no key';
+function resolveValue(value: string | null): { text: string; copy: string | null } {
+  if (!value) return { text: '未填写', copy: null }
+  if (!store.aeskey) return { text: '未选择 AES 密钥', copy: null }
   try {
-    const derivedKey = getDecryptKey();
-    return decrypt(value ?? '', derivedKey) ?? '';
+    const resolved = decrypt(value, store.aeskey)
+    if (resolved) return { text: resolved, copy: resolved }
   } catch {
-    return '[decrypt error]';
+    // Leave a readable status when the key cannot decrypt this value.
   }
+  return { text: '无法解密', copy: null }
 }
 
-/** 解密得到 TOTP secret（pin 字段） */
-function getTotpSecret(): string {
-  if (!store.aeskey) return '';
-  try {
-    const derivedKey = getDecryptKey();
-    return decrypt(props.AccDto.pin ?? '', derivedKey) ?? '';
-  } catch {
-    return '';
+const detailValues = computed(() => {
+  if (!drawerOpen.value || drawerMode.value !== 'details' || !detailsReady.value) return null
+  return {
+    acc: resolveValue(props.account.acc),
+    pin: resolveValue(props.account.pin),
   }
-}
+})
 
-/** 刷新 TOTP 验证码 */
 function refreshTotp() {
-  if (!isTwoFactor.value) {
-    totpCode.value = '';
-    return;
-  }
+  totpCode.value = ''
+  if (!isTwoFactor.value || !store.aeskey || !props.account.pin) return
+
   try {
-    totpCode.value = generateTOTP(getTotpSecret());
-    // 计算剩余有效秒数，接近过期时标红
-    const remaining = 30 - (Math.floor(Date.now() / 1000) % 30);
-    totpValid.value = remaining > 5;
+    const secret = decrypt(props.account.pin, store.aeskey)
+    if (!secret) return
+    totpCode.value = generateTOTP(secret)
+    const remaining = 30 - (Math.floor(Date.now() / 1000) % 30)
+    totpValid.value = remaining > 5
   } catch {
-    totpCode.value = '';
-    totpValid.value = false;
+    totpValid.value = false
   }
 }
 
-/** 复制 TOTP 验证码到剪贴板 */
-async function copyTotp() {
-  if (!totpCode.value) return;
+watch(isTwoFactor, (enabled, _, onCleanup) => {
+  refreshTotp()
+  if (enabled) {
+    const timer = window.setInterval(refreshTotp, 1000)
+    onCleanup(() => window.clearInterval(timer))
+  }
+}, { immediate: true })
+
+async function copyValue(value: string, label: string, container = document.body) {
   try {
-    await navigator.clipboard.writeText(totpCode.value);
-    message.success(`Copied ${totpCode.value}`, { duration: 1000 });
+    await navigator.clipboard.writeText(value)
   } catch {
-    // 降级方案：使用 execCommand 复制
+    if (!container.isConnected) return
+    const field = document.createElement('textarea')
+    const previousFocus = document.activeElement
+    field.value = value
+    field.readOnly = true
+    field.tabIndex = -1
+    field.style.position = 'fixed'
+    field.style.opacity = '0'
+    container.appendChild(field)
     try {
-      const textarea = document.createElement('textarea');
-      textarea.value = totpCode.value;
-      textarea.style.position = 'fixed';
-      textarea.style.opacity = '0';
-      document.body.appendChild(textarea);
-      textarea.select();
-      document.execCommand('copy');
-      document.body.removeChild(textarea);
-      message.success(`Copied ${totpCode.value}`, { duration: 1000 });
-    } catch (err) {
-      console.error('复制失败:', err);
-      message.error('Copy failed', { duration: 1000 });
+      field.select()
+      if (!document.execCommand('copy')) {
+        message.error('无法复制' + label)
+        return
+      }
+    } catch {
+      message.error('无法复制' + label)
+      return
+    } finally {
+      field.remove()
+      if (previousFocus instanceof HTMLElement) previousFocus.focus({ preventScroll: true })
     }
   }
+
+  message.success(label + '已复制')
 }
 
-let totpTimer: number | null = null;
+function copyTotp() {
+  const code = totpCode.value
+  if (code) return copyValue(code, '验证码')
+}
 
-onMounted(() => {
-  if (isTwoFactor.value) {
-    refreshTotp();
-    // 每秒刷新一次，保证验证码实时更新
-    totpTimer = window.setInterval(refreshTotp, 1000);
-  }
-});
-
-onUnmounted(() => {
-  if (totpTimer !== null) {
-    window.clearInterval(totpTimer);
-    totpTimer = null;
-  }
-});
-
-async function handleDelete() {
-  if (!props.AccDto.id) return;
-  try {
-    await deleteAccountAPI(props.AccDto.id);
-    emit('deleted', props.AccDto.id);
-  } catch (error) {
-    console.error('删除失败:', error);
-    alert(`Delete failed: ${(error as Error).message}`);
+function copyDetail(field: 'acc' | 'pin') {
+  const value = detailValues.value?.[field].copy
+  if (value && detailsBody.value) {
+    return copyValue(value, field === 'acc' ? '账号' : pinLabel.value, detailsBody.value)
   }
 }
 
-/** 解密明文，供编辑表单回填 */
-function decryptForEdit(field: string | null | undefined): string {
-  if (!store.aeskey) return field ?? '';
+function openDetails() {
+  if (drawerSubmitting.value) return
+  detailsReady.value = false
+  drawerMode.value = 'details'
+  drawerOpen.value = true
+}
+
+function decryptForEdit(value: string | null): string {
+  if (!value || !store.aeskey) return value ?? ''
   try {
-    const key = getDecryptKey();
-    return decrypt(field ?? '', key) ?? field ?? '';
+    return decrypt(value, store.aeskey) ?? value
   } catch {
-    return field ?? '';
+    return value
   }
 }
 
-/** 打开编辑弹窗，将原始数据解密后填入表单 */
-function openEditModal() {
-  if (!props.AccDto.id) return;
-  editForm.web = props.AccDto.web ?? '';
-  editForm.acc = decryptForEdit(props.AccDto.acc);
-  editForm.pin = decryptForEdit(props.AccDto.pin);
-  editForm.description = props.AccDto.description ?? '';
-  editForm.classify = props.AccDto.classify ?? '';
+function openEditor() {
+  const { id, web, acc, pin, description, classify } = props.account
+  if (id === null || drawerSubmitting.value) return
 
-  // 记录打开时的原始明文，用于对比变化
-  originalEditData.web = editForm.web;
-  originalEditData.acc = editForm.acc;
-  originalEditData.pin = editForm.pin;
-  originalEditData.description = editForm.description;
-  originalEditData.classify = editForm.classify;
-
-  editModalVisible.value = true;
+  Object.assign(editForm, {
+    web: web ?? '',
+    acc: decryptForEdit(acc),
+    pin: decryptForEdit(pin),
+    description: description ?? '',
+    classify: classify ?? '',
+  })
+  Object.assign(originalEditData, editForm)
+  drawerMode.value = 'edit'
+  drawerOpen.value = true
 }
 
-/** 取消编辑，直接关闭 */
-function cancelEdit() {
-  editModalVisible.value = false;
+function clearEditor() {
+  if (drawerOpen.value) return
+  Object.assign(editForm, { web: '', acc: '', pin: '', description: '', classify: '' })
+  Object.assign(originalEditData, editForm)
 }
 
-/** 提交编辑：对比变化，有变化才更新 DB（账密用纯 AES 加密） */
 async function submitEdit() {
-  if (!props.AccDto.id) return;
+  const account = props.account
+  const id = account.id
+  if (id === null || editSubmitting.value) return
 
-  // 对比是否有变化（web 非加密字段直接比较，acc/pin 用解密后的明文比较）
-  const changed =
-    editForm.web !== originalEditData.web ||
-    editForm.acc !== originalEditData.acc ||
-    editForm.pin !== originalEditData.pin ||
-    editForm.description !== originalEditData.description ||
-    editForm.classify !== originalEditData.classify;
-
-  if (!changed) {
-    message.info('没有改动，无需更新', { duration: 1000 });
-    editModalVisible.value = false;
-    return;
+  const accountChanged = editForm.acc !== originalEditData.acc
+  const pinChanged = editForm.pin !== originalEditData.pin
+  if (!accountChanged && !pinChanged
+    && editForm.web === originalEditData.web
+    && editForm.description === originalEditData.description
+    && editForm.classify === originalEditData.classify) {
+    message.info('账号信息没有改动')
+    drawerOpen.value = false
+    return
   }
 
-  editSubmitting.value = true;
+  editSubmitting.value = true
   try {
-    const payload: Partial<AccountDto> = {
-      id: props.AccDto.id,
+    const key = store.aeskey ?? ''
+    const updated: AccountDto = {
+      id,
       web: editForm.web || null,
       description: editForm.description || null,
       classify: editForm.classify || null,
-    };
-
-    // 仅当账/密有改动时才重新加密（纯 AES key）
-    if (editForm.acc !== originalEditData.acc) {
-      payload.acc = editForm.acc ? encrypt(editForm.acc, getDecryptKey()) : null;
-    } else {
-      payload.acc = props.AccDto.acc; // 未改则保留原密文
+      acc: accountChanged ? (editForm.acc ? encrypt(editForm.acc, key) : null) : account.acc,
+      pin: pinChanged ? (editForm.pin ? encrypt(editForm.pin, key) : null) : account.pin,
     }
-    if (editForm.pin !== originalEditData.pin) {
-      payload.pin = editForm.pin ? encrypt(editForm.pin, getDecryptKey()) : null;
-    } else {
-      payload.pin = props.AccDto.pin; // 未改则保留原密文
-    }
-
-    await updateAccountAPI(payload);
-    message.success('更新成功', { duration: 1000 });
-    editModalVisible.value = false;
-    emit('updated');
-  } catch (error) {
-    console.error('更新失败:', error);
-    message.error(`Update failed: ${(error as Error).message}`, { duration: 1000 });
+    await updateAccountAPI(updated)
+    accounts.updateAccount(updated)
+    drawerOpen.value = false
+    message.success('账号已更新')
+    emit('changed')
+  } catch {
+    message.error('更新失败，请检查服务器配置或稍后重试')
   } finally {
-    editSubmitting.value = false;
+    editSubmitting.value = false
   }
+}
+
+function openDeleteConfirmation() {
+  if (props.account.id === null || drawerSubmitting.value) return
+  deleteReady.value = false
+  drawerMode.value = 'delete'
+  drawerOpen.value = true
+}
+
+async function submitDelete() {
+  const id = props.account.id
+  if (id === null || !drawerOpen.value || drawerMode.value !== 'delete'
+    || !deleteReady.value || drawerSubmitting.value) return
+
+  deleteSubmitting.value = true
+  try {
+    await deleteAccountAPI(id)
+    accounts.removeAccount(id)
+    drawerOpen.value = false
+    message.success('账号已删除')
+    emit('changed')
+  } catch {
+    message.error('删除失败，请稍后重试')
+  } finally {
+    deleteSubmitting.value = false
+  }
+}
+
+function selectAction(key: string | number) {
+  if (key === 'edit') openEditor()
+  if (key === 'delete') openDeleteConfirmation()
 }
 </script>
 
+<template>
+  <article class="account-entry">
+    <div class="entry-main">
+      <span class="entry-icon" aria-hidden="true">
+        <component :is="isTwoFactor ? ShieldCheck : KeyRound" :size="20" :stroke-width="1.8" />
+      </span>
+      <div class="entry-info">
+        <div class="entry-heading">
+          <h3>{{ accountName }}</h3>
+          <n-tag
+            v-if="account.classify"
+            :title="account.classify"
+            :type="isTwoFactor ? 'info' : 'default'"
+            size="small"
+            :bordered="false"
+            round
+          >
+            <span class="entry-tag">{{ account.classify }}</span>
+          </n-tag>
+        </div>
+        <p v-if="account.description?.trim()" class="entry-description">{{ account.description }}</p>
+      </div>
+      <div class="entry-actions">
+        <n-button size="small" secondary type="primary" @click="openDetails">
+          <template #icon><Eye :size="16" /></template>
+          查看
+        </n-button>
+        <n-dropdown
+          v-if="account.id !== null"
+          v-model:show="actionsOpen"
+          trigger="click"
+          placement="bottom-end"
+          :options="accountActions"
+          :menu-props="() => ({ role: 'menu', 'aria-label': '账号操作' })"
+          :node-props="() => ({ role: 'menuitem' })"
+          @select="selectAction"
+        >
+          <n-button
+            quaternary
+            circle
+            size="small"
+            aria-haspopup="menu"
+            :aria-expanded="actionsOpen"
+            :aria-label="accountName + '的更多操作'"
+          >
+            <template #icon><Ellipsis :size="19" /></template>
+          </n-button>
+        </n-dropdown>
+      </div>
+    </div>
+
+    <div v-if="isTwoFactor" class="totp-row">
+      <span class="totp-label">2FA 验证码</span>
+      <span class="totp-code" :class="{ 'expires-soon': totpCode && !totpValid }">
+        {{ totpCode || '—' }}
+      </span>
+      <n-button size="small" quaternary :disabled="!totpCode" @click="copyTotp">
+        <template #icon><Copy :size="15" /></template>
+        复制
+      </n-button>
+    </div>
+
+    <n-drawer
+      v-model:show="drawerOpen"
+      class="vault-drawer"
+      width="var(--pms-drawer-width)"
+      :aria-label="drawerTitle"
+      :mask-closable="drawerMode !== 'edit' && !drawerSubmitting"
+      :close-on-esc="!drawerSubmitting"
+      @after-leave="clearEditor"
+    >
+      <n-drawer-content
+        :title="drawerTitle"
+        :closable="!drawerSubmitting"
+        :body-content-style="{ padding: '0' }"
+      >
+        <div v-if="drawerMode === 'details'" class="drawer-body">
+          <div class="detail-heading">
+            <h2>{{ accountName }}</h2>
+            <n-tag v-if="account.classify" size="small" round>{{ account.classify }}</n-tag>
+          </div>
+          <p class="sr-only" role="status">{{ detailValues ? '账号详情已显示' : '' }}</p>
+          <div v-if="detailValues" ref="detailsBody">
+            <dl class="detail-fields">
+              <div class="credential-field">
+                <dt>账号</dt>
+                <dd>{{ detailValues.acc.text }}</dd>
+                <dd class="credential-action">
+                  <n-button size="small" secondary type="primary" :disabled="!detailValues.acc.copy" @click="copyDetail('acc')">
+                    <template #icon><Copy :size="15" aria-hidden="true" /></template>
+                    复制账号
+                  </n-button>
+                </dd>
+              </div>
+              <div class="credential-field">
+                <dt>{{ pinLabel }}</dt>
+                <dd>{{ detailValues.pin.text }}</dd>
+                <dd class="credential-action">
+                  <n-button size="small" secondary type="primary" :disabled="!detailValues.pin.copy" @click="copyDetail('pin')">
+                    <template #icon><Copy :size="15" aria-hidden="true" /></template>
+                    复制{{ pinLabel }}
+                  </n-button>
+                </dd>
+              </div>
+              <div v-if="account.description?.trim()"><dt>备注</dt><dd>{{ account.description }}</dd></div>
+            </dl>
+          </div>
+          <CountdownProgress
+            v-else-if="drawerOpen"
+            :duration-ms="1000"
+            label="正在准备显示账号详情"
+            @complete="detailsReady = true"
+          />
+        </div>
+
+        <div v-else-if="drawerMode === 'edit'" class="drawer-body">
+          <n-form
+            label-placement="top"
+            :disabled="editSubmitting"
+            @submit.prevent="submitEdit"
+          >
+            <AccountFields
+              v-model:web="editForm.web"
+              v-model:acc="editForm.acc"
+              v-model:pin="editForm.pin"
+              v-model:description="editForm.description"
+              v-model:classify="editForm.classify"
+            />
+          </n-form>
+        </div>
+
+        <div v-else class="drawer-body delete-confirmation">
+          <span class="delete-icon" aria-hidden="true"><Trash2 :size="24" :stroke-width="1.8" /></span>
+          <div class="delete-copy">
+            <h2>删除「{{ accountName }}」？</h2>
+            <p>删除后无法在应用内撤销。</p>
+          </div>
+          <CountdownProgress
+            v-if="drawerOpen && !deleteReady"
+            :duration-ms="3000"
+            label="等待启用删除按钮"
+            @complete="deleteReady = true"
+          />
+          <p class="sr-only" role="status">{{ deleteReady ? '现在可以确认删除' : '' }}</p>
+        </div>
+
+        <template #footer>
+          <div v-if="drawerMode === 'edit'" class="section-actions">
+            <n-button :disabled="editSubmitting" @click="drawerOpen = false">取消</n-button>
+            <n-button type="primary" :loading="editSubmitting" @click="submitEdit">保存修改</n-button>
+          </div>
+          <div v-else-if="drawerMode === 'delete'" class="section-actions">
+            <n-button :disabled="deleteSubmitting" @click="drawerOpen = false">取消</n-button>
+            <n-button type="error" :disabled="!deleteReady || deleteSubmitting" :loading="deleteSubmitting" @click="submitDelete">
+              确认删除
+            </n-button>
+          </div>
+          <n-button v-else-if="detailValues && account.id !== null" secondary type="primary" @click="openEditor">
+            <template #icon><Pencil :size="16" /></template>
+            编辑账号
+          </n-button>
+        </template>
+      </n-drawer-content>
+    </n-drawer>
+  </article>
+</template>
+
 <style scoped>
-.account-card {
+.account-entry {
   min-width: 0;
-  height: 100%;
-  padding: 16px;
-  border-radius: 16px;
-  background: linear-gradient(180deg, #ffffff 0%, #f8fbff 100%);
-  border: 1px solid #e2e8f0;
-  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.05);
-  transition: border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
+  padding: 15px 17px;
 }
 
-.account-card:hover {
-  border-color: #cbdaf0;
-  box-shadow: 0 14px 28px rgba(15, 23, 42, 0.09);
-  transform: translateY(-2px);
+.entry-main {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 9px 12px;
 }
 
-.account-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: 12px;
-  margin-bottom: 10px;
+.entry-icon {
+  display: grid;
+  width: 43px;
+  height: 43px;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--pms-accent-soft);
+  color: var(--pms-accent);
 }
 
-.account-header > div {
+.entry-info {
   min-width: 0;
 }
 
-.meta-badge {
-  padding: 6px 10px;
-  border-radius: 999px;
-  background: #eff6ff;
-  color: #2563eb;
-  font-size: 0.78rem;
-  font-weight: 600;
-  flex-shrink: 0;
-}
-
-.actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 12px;
-}
-
-.edit-footer {
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
-  width: 100%;
-}
-
-.totp-block {
+.entry-heading {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
-  margin-top: 8px;
+  gap: 5px 8px;
+  min-width: 0;
 }
 
-.totp-code {
-  font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
-  font-size: 1rem;
+.entry-heading h3 {
+  min-width: 0;
+  margin: 0;
+  color: var(--pms-text);
+  font-size: 16px;
   font-weight: 700;
-  letter-spacing: 0.08em;
-  color: #0369a1;
-  line-height: 1.2;
-}
-
-.totp-code.totp-expired {
-  color: #dc2626;
-}
-
-p {
-  margin: 6px 0;
-  color: #475569;
   overflow-wrap: anywhere;
 }
 
-@media (max-width: 767px) {
-  .account-card {
-    padding: 14px;
-    font-size: 0.9rem;
+.entry-tag {
+  display: block;
+  max-width: 10ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.entry-description {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  margin: 4px 0 0;
+  color: var(--pms-muted);
+  overflow-wrap: anywhere;
+}
+
+.entry-actions {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 3px;
+}
+
+.totp-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px 10px;
+  margin-top: 11px;
+  padding: 5px 7px 5px 11px;
+  border-radius: 16px;
+  background: var(--pms-subtle);
+}
+
+.totp-label {
+  color: var(--pms-muted);
+  font-size: 12px;
+}
+
+.totp-code {
+  color: var(--pms-text);
+  font-family: Consolas, ui-monospace, monospace;
+  font-size: 17px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 650;
+  letter-spacing: 0.11em;
+}
+
+.totp-code.expires-soon {
+  color: var(--pms-danger);
+}
+
+.detail-heading {
+  display: grid;
+  justify-items: start;
+  gap: 7px;
+  margin-bottom: 16px;
+}
+
+.detail-heading h2 {
+  margin: 0;
+  color: var(--pms-text);
+  font-size: 22px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.detail-heading :deep(.n-tag) {
+  max-width: 100%;
+  height: auto;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.detail-fields {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+}
+
+.detail-fields > div {
+  min-width: 0;
+  padding: 11px 13px;
+  border: 1px solid var(--pms-line);
+  border-radius: 15px;
+  background: var(--pms-subtle);
+}
+
+.detail-fields dt {
+  color: var(--pms-muted);
+  font-size: 12px;
+}
+
+.detail-fields dd {
+  margin: 3px 0 0;
+  color: var(--pms-text);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.credential-field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 12px;
+  align-items: center;
+}
+
+.credential-field > dt,
+.credential-field > dd {
+  grid-column: 1;
+}
+
+.credential-field > .credential-action {
+  grid-column: 2;
+  grid-row: 1 / 3;
+  margin: 0;
+  white-space: normal;
+}
+
+.delete-confirmation {
+  display: grid;
+  gap: 16px;
+}
+
+.delete-icon {
+  display: grid;
+  width: 48px;
+  height: 48px;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--pms-subtle);
+  color: var(--pms-danger);
+}
+
+.delete-copy h2 {
+  margin: 0;
+  font-size: 22px;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.delete-copy p {
+  margin: 8px 0 0;
+  color: var(--pms-muted);
+}
+
+@media (max-width: 420px) {
+  .account-entry {
+    padding: 13px 12px;
   }
 
-  .account-card h3 {
-    font-size: 1rem;
+  .entry-main {
+    column-gap: 8px;
   }
 
-  .meta-badge {
-    font-size: 0.72rem;
-    padding: 5px 8px;
-  }
-
-  .actions .n-button {
-    font-size: 0.8rem !important;
+  .entry-icon {
+    width: 38px;
+    height: 38px;
   }
 }
 </style>

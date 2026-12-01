@@ -1,7 +1,8 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
-  "productName": "pms-front",
-  "version": "0.1.0",
+  "productName": "PassEPEE",
+  "mainBinaryName": "PassEPEE",
+  "version": "2.0.0",
   "identifier": "com.pc.pmsdev",
   "build": {
     "frontendDist": "../dist",
@@ -12,7 +13,7 @@
   "app": {
     "windows": [
       {
-        "title": "pms-front",
+        "title": "PassEPEE",
         "width": 800,
         "height": 600,
         "resizable": true,
@@ -33,6 +34,11 @@
       "icons/icon.icns",
       "icons/icon.ico"
     ],
+    "windows": {
+      "wix": {
+        "upgradeCode": "36d13464-c298-5e70-b585-6d86a7de2c5f"
+      }
+    },
     "android": {
       "debugApplicationIdSuffix": ".debug"
     }

@@ -1,10 +1,15 @@
 <!DOCTYPE html>
-<html lang="">
+<html lang="zh-CN">
   <head>
     <script>
   (function(){
+    try {
+      if (localStorage.getItem('pms-theme') === 'light') {
+        document.documentElement.dataset.pmsTheme = 'light';
+      }
+    } catch {}
     const isDevHttp = location.protocol.startsWith('http');
-    if(isDevHttp && location.pathname === '/'){
+    if(isDevHttp && location.pathname === '/' && !location.hash){
       location.replace('/#/');
     }
   })();
@@ -12,8 +17,11 @@
     <meta charset="UTF-8">
     <link rel="icon" href="/favicon.ico">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <title>PMS-System</title>
+    <title>PassEPEE</title>
     <style>
+      html { background: #131512; }
+      html[data-pms-theme="light"] { background: #fbfbf9; }
+
       html, body {
         overscroll-behavior: none;
         overflow: hidden;
