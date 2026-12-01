@@ -162,7 +162,11 @@ onMounted(() => {
 
 <style scoped>
 .browse-card {
-  padding: 24px;
+  padding: 20px;
+}
+
+.browse-card :deep(.n-card__content) {
+  padding: 0 !important;
 }
 
 .warning-block {
@@ -171,6 +175,8 @@ onMounted(() => {
 
 .toolbar {
   margin-bottom: 16px;
+  display: flex;
+  justify-content: flex-end;
 }
 
 .toolbar .n-button {
@@ -181,33 +187,27 @@ onMounted(() => {
 .category-bar {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
-  margin-bottom: 18px;
+  gap: 10px;
+  margin-bottom: 20px;
 }
 
 .results-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
-  gap: 14px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr));
+  align-items: stretch;
+  gap: 16px;
 }
 
 .scroll-area {
-  overflow-y: auto;
-}
-
-/* 手机端缩小 min 列宽 */
-@media (max-width: 767px) {
-  .results-grid {
-    grid-template-columns: 1fr;
-  }
+  min-width: 0;
 }
 
 .pagination-bar {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 16px;
-  margin-bottom: 18px;
+  gap: 12px;
+  margin-bottom: 20px;
 }
 
 .pagination-bar .n-button {
@@ -221,5 +221,30 @@ onMounted(() => {
   font-weight: 600;
   min-width: 60px;
   text-align: center;
+}
+
+@media (max-width: 767px) {
+  .browse-card {
+    padding: 14px;
+  }
+
+  .category-bar {
+    gap: 8px;
+    margin-bottom: 16px;
+  }
+
+  .results-grid {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+
+  .pagination-bar {
+    gap: 8px;
+    margin-bottom: 16px;
+  }
+
+  .pagination-bar .n-button {
+    padding: 6px 12px;
+  }
 }
 </style>

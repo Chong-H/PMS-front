@@ -118,7 +118,8 @@ onUnmounted(() => {
 
 /* ── 侧边栏（桌面端：流式推入；手机端：浮层） ── */
 .sidebar {
-  width: 280px;
+  --sidebar-width: 280px;
+  width: var(--sidebar-width);
   min-height: 100vh;
   background: linear-gradient(180deg, #0f172a 0%, #111827 100%);
   color: #e2e8f0;
@@ -132,8 +133,12 @@ onUnmounted(() => {
 
 /* 关闭时向左滑出（仅非桌面端） */
 @media (max-width: 1200px) {
+  .sidebar {
+    --sidebar-width: 248px;
+  }
+
   .sidebar:not(.open) {
-    margin-left: -280px;
+    margin-left: calc(0px - var(--sidebar-width));
   }
 }
 
@@ -151,10 +156,12 @@ onUnmounted(() => {
 /* 手机端用固定浮层 + 遮罩 */
 @media (max-width: 767px) {
   .sidebar {
+    --sidebar-width: min(78vw, 240px);
     position: fixed;
     top: 0;
     left: 0;
     z-index: 1002;
+    width: var(--sidebar-width);
     height: 100vh;
     transform: translateX(-100%);
     transition: transform 0.3s ease;
@@ -164,12 +171,6 @@ onUnmounted(() => {
 
   .sidebar.open {
     transform: translateX(0);
-  }
-  .app-shell{
-    margin-top: 10%;
-  }
-  .menu-toggle{
-    margin-top: 80%;
   }
 }
 
@@ -319,7 +320,7 @@ onUnmounted(() => {
 /* ── 响应式 ── */
 @media (max-width: 768px) {
   .main-panel {
-    padding: 8px;
+    padding: 62px 12px 16px;
   }
 
   .topbar {
@@ -340,8 +341,8 @@ onUnmounted(() => {
   .menu-toggle {
     top: 12px;
     left: 12px;
-    width: 36px;
-    height: 36px;
+    width: 40px;
+    height: 40px;
     font-size: 1.1rem;
   }
 }

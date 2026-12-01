@@ -5,14 +5,14 @@
         <div>
           <p class="eyebrow">Query</p>
           <h2 class="page-title">PMS Query Page</h2>
-          <p class="page-subtitle">Search accounts by website or app name.</p>
+          <p class="page-subtitle">Search accounts by Web / App name or description.</p>
         </div>
       </div>
 
       <n-space vertical size="large">
         <div class="field-block">
-          <label>Input account web</label>
-          <n-input v-model:value="inputValue" placeholder="Input Web/App" />
+          <label>Web / App 名称或 Description</label>
+          <n-input v-model:value="inputValue" placeholder="输入名称或描述" />
         </div>
 
         <n-button type="primary" @click="filterAccDtos">Query</n-button>
@@ -31,6 +31,7 @@
 <script setup lang="ts">
 import { ref } from 'vue';
 import { NButton, NCard, NInput, NSpace } from 'naive-ui';
+import Fuse from 'fuse.js';
 import { useAccDtosStore } from '@/stores/accDtos';
 import AccountDisplay from '@/components/AccountDisplay.vue';
 
@@ -41,14 +42,22 @@ const accDtosStore = useAccDtosStore();
 accDtosStore.accFiltered = [];
 
 function filterAccDtos() {
-  if (!inputValue.value) {
+  const searchTerm = inputValue.value.trim().toLowerCase();
+  if (!searchTerm) {
     accDtosStore.accFiltered = accDtosStore.accDtos;
     return;
   }
 
-  accDtosStore.accFiltered = accDtosStore.accDtos.filter((accDto) =>
-    accDto.web != null && accDto.web.includes(inputValue.value)
-  );
+  const fuse = new Fuse(accDtosStore.accDtos, {
+    keys: [
+      { name: 'web', weight: 0.6 },
+      { name: 'description', weight: 0.4 },
+    ],
+    threshold: 0.35,
+    ignoreLocation: true,
+  });
+
+  accDtosStore.accFiltered = fuse.search(searchTerm).map(({ item }) => item);
 }
 
 </script>

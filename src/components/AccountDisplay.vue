@@ -7,9 +7,9 @@
       <span class="meta-badge">{{ AccDto.classify || 'General' }}</span>
     </div>
 
-    <p><strong>Account:</strong> {{ revealed ? resolveValue(AccDto.acc) : '******' }}</p>
-    <p><strong>Pin:</strong> {{ revealed ? resolveValue(AccDto.pin) : '******' }}</p>
-    <p><strong>Description:</strong> {{ AccDto.description || 'No description provided.' }}</p>
+    <p v-if="revealed"><strong>Account:</strong> {{ resolveValue(AccDto.acc) }}</p>
+    <p v-if="revealed"><strong>Pin:</strong> {{ resolveValue(AccDto.pin) }}</p>
+    <p v-if="AccDto.description?.trim()"><strong>Description:</strong> {{ AccDto.description }}</p>
 
     <!-- 2FA 账号：显示 TOTP 验证码 + Copy 按钮 -->
     <div v-if="isTwoFactor" class="totp-block">
@@ -294,11 +294,20 @@ async function submitEdit() {
 
 <style scoped>
 .account-card {
+  min-width: 0;
+  height: 100%;
   padding: 16px;
   border-radius: 16px;
   background: linear-gradient(180deg, #ffffff 0%, #f8fbff 100%);
   border: 1px solid #e2e8f0;
   box-shadow: 0 10px 24px rgba(15, 23, 42, 0.05);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
+}
+
+.account-card:hover {
+  border-color: #cbdaf0;
+  box-shadow: 0 14px 28px rgba(15, 23, 42, 0.09);
+  transform: translateY(-2px);
 }
 
 .account-header {
@@ -309,6 +318,10 @@ async function submitEdit() {
   margin-bottom: 10px;
 }
 
+.account-header > div {
+  min-width: 0;
+}
+
 .meta-badge {
   padding: 6px 10px;
   border-radius: 999px;
@@ -316,10 +329,12 @@ async function submitEdit() {
   color: #2563eb;
   font-size: 0.78rem;
   font-weight: 600;
+  flex-shrink: 0;
 }
 
 .actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   margin-top: 12px;
 }
@@ -333,21 +348,19 @@ async function submitEdit() {
 
 .totp-block {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  margin-top: 12px;
-  padding: 8px 10px;
-  border-radius: 10px;
-  background: #f0f9ff;
-  border: 1px solid #bae6fd;
+  margin-top: 8px;
 }
 
 .totp-code {
   font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
-  font-size: 1.2rem;
+  font-size: 1rem;
   font-weight: 700;
   letter-spacing: 0.08em;
   color: #0369a1;
+  line-height: 1.2;
 }
 
 .totp-code.totp-expired {
@@ -357,23 +370,26 @@ async function submitEdit() {
 p {
   margin: 6px 0;
   color: #475569;
+  overflow-wrap: anywhere;
 }
 
 @media (max-width: 767px) {
   .account-card {
-    padding: 10px;
-    font-size: 0.78rem;
+    padding: 14px;
+    font-size: 0.9rem;
   }
+
   .account-card h3 {
-    font-size: 0.92rem;
+    font-size: 1rem;
   }
+
   .meta-badge {
-    font-size: 0.7rem;
-    padding: 4px 8px;
+    font-size: 0.72rem;
+    padding: 5px 8px;
   }
+
   .actions .n-button {
-    font-size: 0.75rem !important;
-    padding: 2px 10px !important;
+    font-size: 0.8rem !important;
   }
 }
 </style>
