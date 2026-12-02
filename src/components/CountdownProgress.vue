@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t } from '@/preferences'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 
 const props = withDefaults(defineProps<{
@@ -41,14 +42,14 @@ onBeforeUnmount(() => {
   <div class="countdown-progress">
     <div v-if="showLabel" class="countdown-label" aria-hidden="true">
       <span>{{ label }}</span>
-      <span class="countdown-time">{{ remaining }} 秒</span>
+      <span class="countdown-time">{{ t(remaining + ' 秒', remaining + 's') }}</span>
     </div>
     <div
       class="countdown-track"
       role="progressbar"
       :aria-label="label"
       :aria-valuenow="Math.floor(progress * 100)"
-      :aria-valuetext="remaining ? `剩余 ${remaining} 秒` : '已完成'"
+      :aria-valuetext="remaining ? t(`剩余 ${remaining} 秒`, `${remaining}s remaining`) : t('已完成', 'Complete')"
     >
       <div class="countdown-fill" :style="{ width: `${progress * 100}%` }"></div>
     </div>

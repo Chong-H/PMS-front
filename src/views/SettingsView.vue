@@ -1,355 +1,270 @@
+<script setup lang="ts">
+import { ArrowLeft, ChevronRight, Image, KeyRound, Languages, Palette, Server } from '@lucide/vue'
+import { NButton, NCard, NRadio, NRadioGroup } from 'naive-ui'
+import { computed } from 'vue'
+import { RouterLink, useRoute } from 'vue-router'
+import KeySettings from '@/components/KeySettings.vue'
+import PageHeader from '@/components/PageHeader.vue'
+import ServerSettings from '@/components/ServerSettings.vue'
+import { language, setLanguage, setTheme, t, theme } from '@/preferences'
+
+const route = useRoute()
+const sections = [
+  { id: 'language', title: ['语言', 'Language'], description: ['选择界面显示语言。', 'Choose your display language.'], icon: Languages },
+  { id: 'theme', title: ['主题', 'Theme'], description: ['选择黑绿或白绿配色。', 'Choose the dark or light green theme.'], icon: Palette },
+  { id: 'server', title: ['服务器连接', 'Server connection'], description: ['配置后端 API 地址和鉴权密钥。', 'Set the backend API address and authentication key.'], icon: Server },
+  { id: 'keys', title: ['AES 密钥', 'AES keys'], description: ['管理用于解密账号的密钥。', 'Manage the keys used to decrypt accounts.'], icon: KeyRound },
+] as const
+const otherLinks = [
+  { id: 'splash-settings', path: '/splash-settings', title: ['开屏背景', 'Splash background'], description: ['自定义启动画面背景图片。', 'Customize the launch screen background.'], icon: Image },
+] as const
+const section = computed(() => sections.find((item) => item.id === route.params.section))
+const themeChoices = [
+  { value: 'dark', label: ['黑绿配色', 'Dark green'] },
+  { value: 'light', label: ['白绿配色', 'Light green'] },
+] as const
+
+function changeLanguage(value: string | number | boolean) {
+  if (value === 'zh-CN' || value === 'en') setLanguage(value)
+}
+
+function changeTheme(value: string | number | boolean) {
+  if (value === 'dark' || value === 'light') setTheme(value)
+}
+</script>
+
 <template>
   <section class="workspace-page settings-page">
-    <PageHeader title="设置" description="配置服务器连接和用于解密账号的 AES 密钥。">
-      <template #actions>
-        <n-button secondary @click="confirmReset">重置配置</n-button>
-        <n-button type="primary" @click="handleSave">
-          <template #icon><Save :size="17" /></template>
-          保存配置
-        </n-button>
+    <PageHeader
+      :title="section ? t(section.title[0], section.title[1]) : t('设置', 'Settings')"
+      :description="section ? t(section.description[0], section.description[1]) : undefined"
+    >
+      <template v-if="section" #actions>
+        <RouterLink to="/settings" custom v-slot="{ href, navigate }">
+          <n-button tag="a" :href="href" secondary @click="navigate">
+            <template #icon><ArrowLeft :size="17" aria-hidden="true" /></template>
+            {{ t('返回设置', 'Back to settings') }}
+          </n-button>
+        </RouterLink>
       </template>
     </PageHeader>
 
-    <n-form class="settings-form" label-placement="top">
-      <n-card class="content-card">
-        <div class="settings-heading">
-          <h2 class="section-title"><Server :size="18" aria-hidden="true" /> 服务器连接</h2>
-        </div>
-        <div class="settings-fields">
-          <n-form-item label="API 地址" :label-props="{ for: 'server-url' }" :show-feedback="false">
-            <n-input
-              v-model:value="apiBaseUrl"
-              :input-props="{ id: 'server-url', inputmode: 'url', spellcheck: false }"
-              placeholder="输入后端 API 地址"
-              clearable
-            />
-          </n-form-item>
-          <n-form-item label="后端鉴权密钥" :label-props="{ for: 'server-key' }" :show-feedback="false">
-            <n-input
-              v-model:value="backendAuthKey"
-              type="password"
-              show-password-on="click"
-              :input-props="{ id: 'server-key', autocomplete: 'off' }"
-              placeholder="输入后端鉴权密钥"
-            />
-          </n-form-item>
-        </div>
-      </n-card>
+    <nav v-if="!section" class="settings-links" :aria-label="t('设置分类', 'Settings sections')">
+      <RouterLink v-for="item in sections" :key="item.id" :to="'/settings/' + item.id" class="settings-link">
+        <span class="settings-link-icon" aria-hidden="true">
+          <component :is="item.icon" :size="21" :stroke-width="1.8" />
+        </span>
+        <span class="settings-link-copy">
+          <strong>{{ t(item.title[0], item.title[1]) }}</strong>
+          <span>{{ t(item.description[0], item.description[1]) }}</span>
+        </span>
+        <ChevronRight class="settings-link-arrow" :size="19" aria-hidden="true" />
+      </RouterLink>
+    </nav>
 
-      <n-card class="content-card">
-        <div class="settings-heading">
-          <h2 class="section-title"><KeyRound :size="18" aria-hidden="true" /> AES 密钥</h2>
-          <n-button
-            v-if="aesKeys.length"
-            size="small"
-            quaternary
-            :aria-label="showKeys ? '隐藏 AES 密钥' : '显示 AES 密钥'"
-            :aria-pressed="showKeys"
-            @click="showKeys = !showKeys"
-          >
-            <template #icon>
-              <component :is="showKeys ? EyeOff : Eye" :size="16" />
-            </template>
-            {{ showKeys ? '隐藏' : '显示' }}
-          </n-button>
-        </div>
+    <nav v-if="!section" class="settings-links other-links" :aria-label="t('其他设置', 'More settings')">
+      <RouterLink v-for="item in otherLinks" :key="item.id" :to="item.path" class="settings-link">
+        <span class="settings-link-icon" aria-hidden="true">
+          <component :is="item.icon" :size="21" :stroke-width="1.8" />
+        </span>
+        <span class="settings-link-copy">
+          <strong>{{ t(item.title[0], item.title[1]) }}</strong>
+          <span>{{ t(item.description[0], item.description[1]) }}</span>
+        </span>
+        <ChevronRight class="settings-link-arrow" :size="19" aria-hidden="true" />
+      </RouterLink>
+    </nav>
 
-        <p class="section-note">选中的密钥立即用于解密。点击保存可保留密钥列表。</p>
+    <n-card v-else-if="section.id === 'language'" class="content-card">
+      <n-radio-group
+        :value="language"
+        name="app-language"
+        :aria-label="t('界面语言', 'Display language')"
+        class="preference-options"
+        @update:value="changeLanguage"
+      >
+        <n-radio value="zh-CN" class="preference-option" :class="{ selected: language === 'zh-CN' }">
+          <span lang="zh-CN">简体中文</span>
+        </n-radio>
+        <n-radio value="en" class="preference-option" :class="{ selected: language === 'en' }">
+          <span lang="en">English</span>
+        </n-radio>
+      </n-radio-group>
+    </n-card>
 
-        <n-radio-group
-          v-if="aesKeys.length"
-          :value="selectedIndex"
-          name="active-aes-key"
-          role="radiogroup"
-          aria-label="用于解密的 AES 密钥"
-          class="aes-list"
-          @update:value="selectKey"
+    <n-card v-else-if="section.id === 'theme'" class="content-card">
+      <n-radio-group
+        :value="theme"
+        name="app-theme"
+        :aria-label="t('界面配色', 'Color theme')"
+        class="preference-options"
+        @update:value="changeTheme"
+      >
+        <n-radio
+          v-for="choice in themeChoices"
+          :key="choice.value"
+          :value="choice.value"
+          class="preference-option"
+          :class="{ selected: theme === choice.value }"
         >
-          <div v-for="(key, index) in aesKeys" :key="key" class="key-row" :class="{ selected: selectedIndex === index }">
-            <n-radio :value="index">密钥 {{ index + 1 }}</n-radio>
-            <code class="key-value">{{ showKeys ? key : maskKey(key) }}</code>
-            <n-button
-              circle
-              quaternary
-              size="small"
-              type="error"
-              :aria-label="'移除密钥 ' + (index + 1)"
-              @click="removeKey(index)"
-            >
-              <template #icon><Trash2 :size="16" /></template>
-            </n-button>
-          </div>
-        </n-radio-group>
-        <div v-else class="key-empty">暂无密钥</div>
+          <span class="theme-option">
+            <span>{{ t(choice.label[0], choice.label[1]) }}</span>
+            <span class="theme-preview" :class="'theme-preview--' + choice.value" aria-hidden="true">
+              <span></span><span></span><span></span>
+            </span>
+          </span>
+        </n-radio>
+      </n-radio-group>
+    </n-card>
 
-        <div class="key-entry">
-          <n-input
-            v-model:value="newKeyInput"
-            type="password"
-            show-password-on="click"
-            :input-props="{ 'aria-label': '新 AES 密钥', autocomplete: 'off' }"
-            placeholder="输入新 AES 密钥"
-            @keydown.enter="addKeyOnEnter"
-          />
-          <n-button secondary type="primary" @click="addKey">
-            <template #icon><Plus :size="16" /></template>
-            添加
-          </n-button>
-        </div>
-      </n-card>
-    </n-form>
+    <ServerSettings v-else-if="section.id === 'server'" />
+    <KeySettings v-else-if="section.id === 'keys'" />
   </section>
 </template>
-
-<script setup lang="ts">
-import { ref, onMounted } from 'vue';
-import { NButton, NCard, NForm, NFormItem, NInput, NRadio, NRadioGroup, useDialog, useMessage } from 'naive-ui';
-import { Eye, EyeOff, KeyRound, Plus, Save, Server, Trash2 } from '@lucide/vue';
-import PageHeader from '@/components/PageHeader.vue';
-import { store } from '@/stores/storeAuth';
-
-const LS_KEYS = 'PMS_AESKEY_LIST';
-const LS_SELECTED = 'PMS_AESKEY_SELECTED';
-const LS_AUTH_KEY = 'PMS_BACKEND_AUTH_KEY';
-const LS_API_BASE_URL = 'PMS_API_BASE_URL';
-
-const message = useMessage();
-const dialog = useDialog();
-const showKeys = ref(false);
-const aesKeys = ref<string[]>([]);
-const selectedIndex = ref(-1);
-const newKeyInput = ref('');
-const backendAuthKey = ref('');
-const apiBaseUrl = ref('');
-
-function loadFromStorage() {
-  // 加载 AES 密钥列表
-  try {
-    const raw = localStorage.getItem(LS_KEYS);
-    const savedKeys: unknown = raw ? JSON.parse(raw) : [];
-    aesKeys.value = Array.isArray(savedKeys)
-      ? savedKeys.filter((key): key is string => typeof key === 'string')
-      : [];
-  } catch {
-    aesKeys.value = [];
-  }
-
-  // 加载选中索引
-  const savedIdx = localStorage.getItem(LS_SELECTED);
-  const index = savedIdx === null ? 0 : parseInt(savedIdx, 10);
-  selectedIndex.value = index >= 0 && index < aesKeys.value.length
-    ? index
-    : (aesKeys.value.length ? 0 : -1);
-
-  // 加载后端鉴权 key
-  backendAuthKey.value = store.backendAuthKey || localStorage.getItem(LS_AUTH_KEY) || '';
-
-  // 加载后端 API Base URL
-  apiBaseUrl.value = store.apiBaseUrl || localStorage.getItem(LS_API_BASE_URL) || 'https://proxy.chonghe.dpdns.org/api/pms-bak';
-}
-
-function saveToStorage() {
-  // 保存 AES 密钥列表
-  localStorage.setItem(LS_KEYS, JSON.stringify(aesKeys.value));
-  localStorage.setItem(LS_SELECTED, String(selectedIndex.value));
-
-  // 同步到 store
-  store.aesKeyList = JSON.stringify(aesKeys.value);
-  store.aeskey = selectedIndex.value >= 0 && selectedIndex.value < aesKeys.value.length
-    ? aesKeys.value[selectedIndex.value]
-    : null;
-
-  // 保存后端鉴权 key
-  store.backendAuthKey = backendAuthKey.value;
-  localStorage.setItem(LS_AUTH_KEY, backendAuthKey.value);
-
-  // 保存后端 API Base URL
-  const normalizedBaseUrl = apiBaseUrl.value.trim().replace(/\/+$/, '');
-  store.apiBaseUrl = normalizedBaseUrl;
-  localStorage.setItem(LS_API_BASE_URL, normalizedBaseUrl);
-}
-
-function maskKey(key: string) {
-  return '••••••••' + (key.length > 4 ? key.slice(-4) : '');
-}
-
-function addKeyOnEnter(event: KeyboardEvent) {
-  if (event.isComposing || event.keyCode === 229) return;
-  event.preventDefault();
-  addKey();
-}
-
-function addKey() {
-  const trimmed = newKeyInput.value.trim();
-  if (!trimmed) return;
-  if (aesKeys.value.includes(trimmed)) {
-    message.warning('该密钥已存在');
-    return;
-  }
-  aesKeys.value.push(trimmed);
-  newKeyInput.value = '';
-  // 如果这是第一个 key，自动选中
-  if (selectedIndex.value < 0) {
-    selectedIndex.value = 0;
-  }
-}
-
-function removeKey(idx: number) {
-  aesKeys.value.splice(idx, 1);
-  if (selectedIndex.value === idx) {
-    selectedIndex.value = aesKeys.value.length > 0 ? 0 : -1;
-  } else if (selectedIndex.value > idx) {
-    selectedIndex.value--;
-  }
-}
-
-function selectKey(idx: number) {
-  selectedIndex.value = idx;
-  // 选中即生效，立即更新解密密钥
-  store.aeskey = aesKeys.value[idx] || null;
-  localStorage.setItem(LS_SELECTED, String(idx));
-}
-
-function handleSave() {
-  try {
-    saveToStorage();
-    message.success('配置已保存');
-  } catch (error) {
-    console.error('保存失败:', error);
-    message.error('保存配置失败，请重试');
-  }
-}
-
-function confirmReset() {
-  dialog.warning({
-    title: '重置配置？',
-    content: '将清除本机保存的服务器地址、鉴权密钥和 AES 密钥。',
-    positiveText: '重置配置',
-    negativeText: '取消',
-    positiveButtonProps: { type: 'error' },
-    onPositiveClick: handleReset,
-  });
-}
-
-function handleReset() {
-  showKeys.value = false;
-  aesKeys.value = [];
-  selectedIndex.value = -1;
-  newKeyInput.value = '';
-  backendAuthKey.value = '';
-  apiBaseUrl.value = '';
-  localStorage.removeItem(LS_KEYS);
-  localStorage.removeItem(LS_SELECTED);
-  localStorage.removeItem(LS_AUTH_KEY);
-  localStorage.removeItem(LS_API_BASE_URL);
-  store.aesKeyList = '';
-  store.aeskey = null;
-  store.backendAuthKey = '';
-  store.apiBaseUrl = '';
-  message.success('配置已重置');
-}
-
-onMounted(() => {
-  loadFromStorage();
-});
-</script>
 
 <style scoped>
 .settings-page {
   max-width: 790px;
 }
 
-.settings-form,
-.settings-fields,
-.aes-list {
+.settings-links {
   display: grid;
-  gap: 14px;
+  border: 1px solid var(--pms-line);
+  border-radius: 24px;
+  background: var(--pms-surface);
 }
 
-.settings-form,
-.aes-list {
-  width: 100%;
+.other-links {
+  margin-top: 20px;
 }
 
-.settings-heading {
+.settings-link {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  min-height: 75px;
+  padding: 11px 15px;
+  border-radius: 0;
+}
+
+.settings-link:first-child {
+  border-radius: 23px 23px 0 0;
+}
+
+.settings-link:last-child {
+  border-radius: 0 0 23px 23px;
+}
+
+.settings-link + .settings-link {
+  border-top: 1px solid var(--pms-line);
+}
+
+.settings-link:hover {
+  background: var(--pms-subtle);
+}
+
+.settings-link:focus-visible {
+  outline-offset: -2px;
+}
+
+.settings-link-icon {
+  display: grid;
+  width: 43px;
+  height: 43px;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--pms-accent-soft);
+  color: var(--pms-accent);
+}
+
+.settings-link-copy {
+  display: grid;
+  gap: 3px;
+  overflow-wrap: anywhere;
+}
+
+.settings-link-copy strong {
+  color: var(--pms-text);
+  font-size: 16px;
+  font-weight: 680;
+}
+
+.settings-link-copy > span,
+.settings-link-arrow {
+  color: var(--pms-muted);
+}
+
+.settings-link-copy > span {
+  font-size: 13px;
+}
+
+.preference-options {
+  display: grid;
+  gap: 8px;
+}
+
+.preference-option {
+  align-items: center;
+  min-height: 57px;
+  padding: 10px 13px;
+  border: 1px solid var(--pms-line);
+  border-radius: 14px;
+  background: var(--pms-subtle);
+  font-weight: 600;
+}
+
+.preference-option.selected {
+  border-color: var(--pms-focus);
+  background: var(--pms-accent-soft);
+}
+
+.preference-option :deep(.n-radio__label) {
+  flex: 1;
+  min-width: 0;
+}
+
+.theme-option {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  min-height: 34px;
-  margin-bottom: 13px;
 }
 
-.section-title {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  margin: 0;
-  font-size: 17px;
-  font-weight: 700;
-  color: var(--pms-text);
-}
-
-.section-title svg {
-  flex-shrink: 0;
-  color: var(--pms-accent);
-}
-
-.section-note {
-  margin: 0 0 14px;
-  color: var(--pms-muted);
-  font-size: 13px;
-}
-
-.aes-list {
-  gap: 7px;
-}
-
-.key-row {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 5px 11px;
-  min-width: 0;
-  padding: 5px 8px 5px 11px;
+.theme-preview {
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
   border: 1px solid var(--pms-line);
-  border-radius: 14px;
-  background: var(--pms-subtle);
+  border-radius: 999px;
 }
 
-.key-row.selected {
-  border-color: var(--pms-focus);
-  background: var(--pms-accent-soft);
+.theme-preview span {
+  width: 19px;
+  height: 19px;
+  border-radius: 50%;
 }
 
-.key-value {
-  color: var(--pms-muted);
-  font-size: 13px;
-  overflow-wrap: anywhere;
+.theme-preview span:nth-child(1) {
+  background: var(--preview-background);
 }
 
-.key-empty {
-  padding: 12px;
-  border: 1px solid var(--pms-line);
-  border-radius: 14px;
-  background: var(--pms-subtle);
-  color: var(--pms-muted);
-  text-align: center;
+.theme-preview span:nth-child(2) {
+  background: var(--preview-surface);
 }
 
-.key-entry {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 8px;
-  margin-top: 12px;
+.theme-preview span:nth-child(3) {
+  background: #9ee86f;
 }
 
-@media (max-width: 350px) {
-  .key-row {
-    column-gap: 4px;
-    padding-inline: 6px;
-  }
+.theme-preview--dark {
+  --preview-background: #131512;
+  --preview-surface: #2a2c29;
+}
+
+.theme-preview--light {
+  --preview-background: #fbfbf9;
+  --preview-surface: #e3e3e1;
 }
 </style>

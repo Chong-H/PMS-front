@@ -1,11 +1,11 @@
 <template>
   <section class="workspace-page">
-    <PageHeader title="新增账号" description="填写账号信息，可按分类管理。">
+    <PageHeader :title="t('新增账号', 'Add account')" :description="t('填写账号信息，可按分类管理。', 'Enter account details and choose a category.')">
       <template #actions>
         <RouterLink to="/Browse" custom v-slot="{ href, navigate }">
           <n-button tag="a" :href="href" secondary @click="navigate">
             <template #icon><ArrowLeft :size="16" /></template>
-            返回账号库
+            {{ t('返回账号库', 'Back to vault') }}
           </n-button>
         </RouterLink>
       </template>
@@ -19,24 +19,25 @@
           v-model:pin="form.pin"
           v-model:description="form.description"
           v-model:classify="form.classify"
+          :category-loading="categoryLoading"
         >
           <template #passwordTools>
             <div class="generator">
-              <span id="password-generator-label"><KeyRound :size="15" aria-hidden="true" /> 生成密码</span>
+              <span id="password-generator-label"><KeyRound :size="15" aria-hidden="true" /> {{ t('生成密码', 'Generate password') }}</span>
               <div class="generator-actions" role="group" aria-labelledby="password-generator-label">
-                <n-button size="small" secondary @click="fillPin('digits')">10 位数字</n-button>
-                <n-button size="small" secondary @click="fillPin('mixed')">10 位混合</n-button>
-                <n-button size="small" secondary @click="fillPin('2fa')">2FA 密钥</n-button>
+                <n-button size="small" secondary @click="fillPin('digits')">{{ t('10 位数字', '10 digits') }}</n-button>
+                <n-button size="small" secondary @click="fillPin('mixed')">{{ t('10 位混合', '10 characters') }}</n-button>
+                <n-button size="small" secondary @click="fillPin('2fa')">{{ t('2FA 密钥', '2FA secret') }}</n-button>
               </div>
             </div>
           </template>
         </AccountFields>
 
         <div class="section-actions form-footer">
-          <n-button @click="handleReset">清空表单</n-button>
+          <n-button @click="handleReset">{{ t('清空表单', 'Clear form') }}</n-button>
           <n-button type="primary" attr-type="submit" :loading="submitting">
             <template #icon><Plus :size="17" /></template>
-            保存账号
+            {{ t('保存账号', 'Save account') }}
           </n-button>
         </div>
       </n-form>
@@ -45,19 +46,39 @@
 </template>
 
 <script setup lang="ts">
-import { reactive, ref } from 'vue';
+import { t } from '@/preferences'
+import { onBeforeUnmount, onMounted, reactive, ref } from 'vue';
 import { NButton, NCard, NForm, useMessage } from 'naive-ui';
 import { ArrowLeft, KeyRound, Plus } from '@lucide/vue';
 import AccountFields from '@/components/AccountFields.vue';
 import PageHeader from '@/components/PageHeader.vue';
-import { addAccountAPI } from '@/api';
+import { addAccountAPI, getAllAccAPI } from '@/api';
+import { useAccDtosStore } from '@/stores/accDtos';
 import { store } from '@/stores/storeAuth';
 import { encrypt } from '@/stores/decode';
 import { RouterLink, useRouter } from 'vue-router';
 
 const router = useRouter();
 const message = useMessage();
+const accounts = useAccDtosStore();
 const submitting = ref(false);
+const categoryLoading = ref(false);
+const hasCachedAccounts = accounts.accDtos.length > 0 || accounts.restoreCache();
+let mounted = true;
+
+onMounted(async () => {
+  if (hasCachedAccounts || !store.apiBaseUrl.trim()) return;
+  categoryLoading.value = true;
+  try {
+    const freshAccounts = await getAllAccAPI();
+    if (mounted && !accounts.accDtos.length) accounts.replaceAccounts(freshAccounts);
+  } catch {
+    // Typing a new category remains available when existing accounts cannot load.
+  } finally {
+    if (mounted) categoryLoading.value = false;
+  }
+});
+onBeforeUnmount(() => { mounted = false; });
 
 const form = reactive({
   web: '',
@@ -70,26 +91,29 @@ const form = reactive({
 async function handleSubmit() {
   if (submitting.value) return;
   if (!store.aeskey) {
-    message.warning('请先在设置中选择 AES 密钥');
+    message.warning(t('请先在设置中选择 AES 密钥', 'Select an AES key in Settings first'));
     return;
   }
 
   submitting.value = true;
   try {
     // acc / pin 使用纯 AES key 加密后写入后端；description 为明文不加密
-    await addAccountAPI({
+    const entry = {
       web: form.web || null,
       acc: form.acc ? encrypt(form.acc, store.aeskey) : null,
       pin: form.pin ? encrypt(form.pin, store.aeskey) : null,
       description: form.description || null,
       classify: form.classify || null,
-    });
-    message.success('账号已保存');
+    };
+    const id = await addAccountAPI(entry);
+    if (id > 0 && (accounts.accDtos.length > 0 || accounts.restoreCache())) {
+      accounts.replaceAccounts([...accounts.accDtos.filter(account => account.id !== id), { ...entry, id }]);
+    }
+    message.success(t('账号已保存', 'Account saved'));
     handleReset();
     void router.push('/Browse');
-  } catch (error) {
-    console.error('新增账号失败:', error);
-    message.error('新增失败，请检查服务器配置或稍后重试');
+  } catch {
+    message.error(t('新增失败，请检查服务器配置或稍后重试', 'Could not save the account. Check your server settings and try again.'));
   } finally {
     submitting.value = false;
   }
@@ -148,8 +172,10 @@ function genMixed(): string {
 }
 
 function fillPin(kind: '2fa' | 'digits' | 'mixed') {
-  if (kind === '2fa') form.pin = gen2faSecret();
-  else if (kind === 'digits') form.pin = genDigits();
+  if (kind === '2fa') {
+    form.pin = gen2faSecret();
+    if (!form.classify.trim()) form.classify = '2FA';
+  } else if (kind === 'digits') form.pin = genDigits();
   else form.pin = genMixed();
 }
 

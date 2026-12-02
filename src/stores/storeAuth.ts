@@ -14,17 +14,6 @@ interface StoreState {
   apiBaseUrl: string;          // 后端 API Base URL
 }
 
-function initAesKey(): string | null {
-  try {
-    const idx = localStorage.getItem('PMS_AESKEY_SELECTED');
-    if (idx === null) return null;
-    const keys = JSON.parse(localStorage.getItem('PMS_AESKEY_LIST') || '[]');
-    return keys[parseInt(idx, 10)] || null;
-  } catch {
-    return null;
-  }
-}
-
 export const store = reactive<StoreState>({
   VFcode: "-1",
   DECScode: "9",
@@ -32,8 +21,23 @@ export const store = reactive<StoreState>({
   pkeyalice: null,
   skeyalice: null,
   pkeybob: null,
-  aeskey: initAesKey(),
-  aesKeyList: localStorage.getItem('PMS_AESKEY_LIST') || '',
-  backendAuthKey: localStorage.getItem('PMS_BACKEND_AUTH_KEY') || '',
-  apiBaseUrl: localStorage.getItem('PMS_API_BASE_URL') || '',
+  aeskey: null,
+  aesKeyList: '',
+  backendAuthKey: '',
+  apiBaseUrl: '',
 });
+
+// Called only after the native startup check has allowed this session.
+export function restoreAuthSettings() {
+  store.backendAuthKey = localStorage.getItem('PMS_BACKEND_AUTH_KEY') || '';
+  store.apiBaseUrl = localStorage.getItem('PMS_API_BASE_URL') || '';
+  store.aesKeyList = localStorage.getItem('PMS_AESKEY_LIST') || '';
+  const selected = localStorage.getItem('PMS_AESKEY_SELECTED');
+  try {
+    const keys: unknown = JSON.parse(store.aesKeyList || '[]');
+    const key = selected !== null && Array.isArray(keys) ? keys[Number(selected)] : null;
+    store.aeskey = typeof key === 'string' ? key : null;
+  } catch {
+    store.aeskey = null;
+  }
+}

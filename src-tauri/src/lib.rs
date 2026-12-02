@@ -1,6 +1,13 @@
+mod startup;
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-  tauri::Builder::default()
+  let builder = tauri::Builder::default();
+  #[cfg(target_os = "android")]
+  let builder = builder.plugin(startup::android_plugin());
+  builder
+    .manage(startup::PromptLock::default())
+    .invoke_handler(tauri::generate_handler![startup::verify_startup, startup::exit_locked_app])
     .setup(|app| {
       if cfg!(debug_assertions) {
         app.handle().plugin(

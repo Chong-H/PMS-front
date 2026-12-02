@@ -1,0 +1,153 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="1000" viewBox="0 0 1400 1000" role="img" aria-labelledby="title description">
+  <title id="title">鹈鹕骑自行车</title>
+  <desc id="description">奶白色的鹈鹕伸着橙色长喙，翅膀搭在车把上，两只蹼足踩住相对的踏板，骑着一辆青绿色自行车经过海边。暖黄色太阳、海风和路旁的小花构成背景。</desc>
+  <defs>
+    <pattern id="paper" width="7" height="7" patternUnits="userSpaceOnUse">
+      <circle cx="1" cy="2" r=".55" fill="#776e54" opacity=".075"/>
+      <circle cx="5" cy="6" r=".45" fill="#776e54" opacity=".05"/>
+    </pattern>
+    <g id="wheel" fill="none">
+      <circle r="140" stroke="#293f3c" stroke-width="13"/>
+      <circle r="131" stroke="#fffaf0" stroke-width="5"/>
+      <circle r="125" stroke="#8caaa1" stroke-width="2"/>
+      <g stroke="#9eafa5" stroke-width="1.8">
+        <path d="M0-124V124M-124 0H124M-87.68-87.68 87.68 87.68M-87.68 87.68 87.68-87.68"/>
+        <path d="M0-124V124M-124 0H124M-87.68-87.68 87.68 87.68M-87.68 87.68 87.68-87.68" transform="rotate(22.5)"/>
+      </g>
+      <circle r="11" fill="#f6f1e3" stroke="#293f3c" stroke-width="4"/>
+      <circle r="3" fill="#293f3c"/>
+    </g>
+    <g id="flower" stroke="#6d8970" stroke-width="3" stroke-linecap="round">
+      <path d="M0 0Q-5-22 1-41M-2-12Q-17-27-22-21M-1-22Q15-37 20-30" fill="none"/>
+      <g transform="translate(1 -44)" fill="#eab348" stroke="none">
+        <ellipse rx="5" ry="11"/>
+        <ellipse rx="5" ry="11" transform="rotate(60)"/>
+        <ellipse rx="5" ry="11" transform="rotate(120)"/>
+        <circle r="4" fill="#f8edcf"/>
+      </g>
+    </g>
+  </defs>
+
+  <!-- A quiet, sunny coastal afternoon. -->
+  <path fill="#f6f1e3" d="M0 0H1400V1000H0z"/>
+  <path fill="url(#paper)" d="M0 0H1400V1000H0z"/>
+  <rect x="33" y="33" width="1334" height="934" rx="3" fill="none" stroke="#d8d5c3"/>
+  <g fill="#29433e">
+    <text x="92" y="97" font-family="Arial, sans-serif" font-size="15" font-weight="700" letter-spacing="4">THE PELICAN BICYCLE TEST</text>
+    <text x="88" y="174" font-family="Georgia, 'Times New Roman', serif" font-size="66" letter-spacing="-2">A little balance.</text>
+    <text x="88" y="246" font-family="Georgia, 'Times New Roman', serif" font-size="66" font-style="italic" letter-spacing="-2">A lot of beak.</text>
+  </g>
+  <g transform="translate(1227 113)" fill="none" stroke="#b9633e" stroke-width="1.5">
+    <circle r="46"/>
+    <circle r="39" stroke-dasharray="1 5"/>
+    <path d="M-18 6H18M0-16V20M-12-10 0-16 12-10"/>
+    <text x="0" y="-57" text-anchor="middle" fill="#b9633e" stroke="none" font-family="Arial, sans-serif" font-size="10" letter-spacing="2">EST. TODAY</text>
+  </g>
+  <circle cx="1032" cy="363" r="152" fill="#f1d385"/>
+  <circle cx="1032" cy="363" r="137" fill="none" stroke="#f6f1e3" stroke-opacity=".32"/>
+  <g fill="none" stroke="#bbc5b0" stroke-width="2.5" stroke-linecap="round">
+    <path d="M171 382H289M215 397H329M143 397H183"/>
+    <path d="M1077 583H1191M1142 598H1249"/>
+    <path d="M1135 241Q1147 229 1158 240Q1170 229 1182 241" stroke="#7f9987"/>
+    <path d="M1188 276Q1196 268 1204 276Q1212 268 1220 276" stroke="#7f9987"/>
+  </g>
+  <path d="M91 743Q222 674 342 720T614 728Q772 681 922 716T1309 718V908H91Z" fill="#e4e7d2"/>
+  <path d="M91 810Q279 761 482 801T869 801Q1103 760 1309 798V909H91Z" fill="#d8dfcb"/>
+  <path d="M91 909H1309" stroke="#829782" stroke-width="2"/>
+  <ellipse cx="701" cy="915" rx="405" ry="15" fill="#6b8072" opacity=".10"/>
+
+  <!-- The far leg reaches the lower pedal. -->
+  <g stroke="#aa6537" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M591 508Q567 563 585 637L630 800" fill="none" stroke="#c68442" stroke-width="18"/>
+    <path d="M626 790 637 798 651 797 669 808Q675 814 663 817H617Q607 814 613 806Z" fill="#dc9747"/>
+    <path d="M629 801 641 811M646 804 654 812" fill="none" stroke-width="2"/>
+  </g>
+
+  <!-- Both wheels use identical geometry and share the same ground line. -->
+  <use href="#wheel" x="430" y="770"/>
+  <use href="#wheel" x="970" y="770"/>
+  <path d="M319 670A148 148 0 0 1 526 662M861 663A148 148 0 0 1 1080 669" fill="none" stroke="#d1b78a" stroke-width="7" stroke-linecap="round"/>
+
+  <!-- A conventional diamond frame, fork, saddle and swept handlebar. -->
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M430 770 600 588 680 770ZM600 588H875L680 770M875 588 970 770" stroke="#29433e" stroke-width="15"/>
+    <path d="M430 770 600 588 680 770ZM600 588H875L680 770M875 588 970 770" stroke="#3f9686" stroke-width="9"/>
+    <path d="M600 588 580 539" stroke="#29433e" stroke-width="9"/>
+    <path d="M875 588 852 527 867 502" stroke="#29433e" stroke-width="9"/>
+    <path d="M831 501H895Q920 501 920 527V544" stroke="#29433e" stroke-width="10"/>
+    <path d="M883 501H895Q920 501 920 527V541" stroke="#b87648" stroke-width="11"/>
+    <path d="M911 545Q925 631 968 746" stroke="#536d60" stroke-width="2"/>
+    <path d="M594 578 608 578M870 576 882 576" stroke="#f1d385" stroke-width="5"/>
+  </g>
+  <path d="M546 528Q580 522 611 531L630 529Q641 528 640 538Q638 547 615 546H558Q544 546 541 537Q540 532 546 528Z" fill="#8e563b" stroke="#29433e" stroke-width="3.5"/>
+  <path d="M550 531Q580 527 609 535" fill="none" stroke="#cb9768" stroke-width="3" stroke-linecap="round"/>
+  <g fill="none" stroke-linecap="round">
+    <path d="M430 746 680 735A35 35 0 0 1 680 805L430 794A24 24 0 0 1 430 746Z" stroke="#536d60" stroke-width="4"/>
+    <circle cx="430" cy="770" r="23" fill="#c6c9b1" stroke="#536d60" stroke-width="3"/>
+    <circle cx="680" cy="770" r="35" fill="#f6f1e3" stroke="#29433e" stroke-width="4"/>
+    <circle cx="680" cy="770" r="25" stroke="#9ea890" stroke-width="5" stroke-dasharray="3 7"/>
+    <path d="M630 816 730 724" stroke="#29433e" stroke-width="8"/>
+    <circle cx="680" cy="770" r="7" fill="#d8b778" stroke="#29433e" stroke-width="3"/>
+    <path d="M609 820H653M709 728H753" stroke="#29433e" stroke-width="8"/>
+    <path d="M613 818H649M713 726H749" stroke="#b99154" stroke-width="3"/>
+  </g>
+  <path d="M738 594 778 594" stroke="#f5d993" stroke-width="4" stroke-linecap="round"/>
+
+  <!-- Tail, body and the long curved neck form one continuous silhouette. -->
+  <path d="M451 391 374 370 411 414 384 411 434 453Z" fill="#e4e2d3" stroke="#29433e" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M425 411Q432 383 451 367C505 315 589 315 657 347Q702 337 704 286C697 250 709 223 745 216C787 205 817 228 824 262C834 307 799 331 781 367C769 392 786 423 768 462C750 515 690 549 611 554C523 560 451 515 432 464Q425 445 425 411Z" fill="#fffdf3" stroke="#29433e" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M438 442Q475 510 555 526Q646 548 714 500Q681 542 610 549Q489 560 443 481Z" fill="#e7e5d7"/>
+  <path d="M738 333Q721 393 747 437Q759 464 728 489Q778 465 767 423Q754 388 775 353Z" fill="#eeecdf"/>
+  <g fill="none" stroke="#c1c5b1" stroke-width="3" stroke-linecap="round">
+    <path d="M456 413Q483 445 522 449M463 437Q482 456 506 463M470 461Q482 474 499 480"/>
+    <path d="M730 241Q744 225 763 228"/>
+  </g>
+
+  <!-- The oversized bill and hanging pouch make the bird a pelican. -->
+  <path d="M814 286 1091 317Q1046 351 973 372Q889 399 847 353Q822 329 814 286Z" fill="#e9ad55" stroke="#29433e" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M835 311Q862 372 925 375Q871 377 847 350Q827 331 824 307Z" fill="#d18b42"/>
+  <path d="M817 267Q920 267 1092 308Q1106 312 1097 323Q1090 329 1080 324L818 300Z" fill="#f1b34d" stroke="#29433e" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M833 282Q946 283 1078 313" fill="none" stroke="#ffd588" stroke-width="4" stroke-linecap="round"/>
+  <path d="M1089 318Q1099 321 1085 337L1080 325" fill="#c4773e" stroke="#29433e" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M862 318Q878 344 909 354" fill="none" stroke="#f8d18a" stroke-width="3" stroke-linecap="round"/>
+  <circle cx="786" cy="260" r="16" fill="#ecd28d"/>
+  <circle cx="787" cy="260" r="8.5" fill="#29433e"/>
+  <circle cx="790" cy="257" r="2.5" fill="#fffdf3"/>
+  <path d="M775 239Q785 234 796 239" fill="none" stroke="#29433e" stroke-width="3" stroke-linecap="round"/>
+
+  <!-- A small scarf follows the breeze, without covering the bird's neck. -->
+  <path d="M704 347Q733 368 775 365L774 381Q732 385 700 362Z" fill="#c76b49" stroke="#29433e" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M704 355Q664 353 635 372L647 383 632 395Q681 392 716 366Z" fill="#cc7652" stroke="#29433e" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M646 378Q675 368 700 366" fill="none" stroke="#edb084" stroke-width="2"/>
+
+  <!-- Near leg bends forward, with its webbed foot directly above the pedal. -->
+  <path d="M624 515Q657 536 733 583Q744 594 739 615L730 710" fill="none" stroke="#aa6537" stroke-width="21" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M624 515Q657 536 733 583Q744 594 739 615L730 710" fill="none" stroke="#e4a453" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M724 700 736 706 748 705 770 717Q778 723 763 725H714Q707 722 714 713Z" fill="#e9a849" stroke="#aa6537" stroke-width="3.5" stroke-linejoin="round"/>
+  <path d="M729 710 740 719M748 712 757 720" fill="none" stroke="#ba753b" stroke-width="2" stroke-linecap="round"/>
+  <path d="M607 500Q621 497 642 512L635 530Q614 532 603 518" fill="#fffdf3" stroke="#29433e" stroke-width="3" stroke-linecap="round"/>
+
+  <!-- The near wing extends all the way to the handlebar grip. -->
+  <path d="M566 395Q609 372 653 404Q684 428 717 447L817 488 844 482Q863 479 871 489Q879 499 866 509Q849 518 819 515Q746 498 691 474Q629 474 588 449Q559 434 566 395Z" fill="#f6f4e8" stroke="#29433e" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M585 416Q625 446 680 457L813 502" fill="none" stroke="#d9ddcc" stroke-width="9" stroke-linecap="round"/>
+  <g fill="none" stroke="#a4af9d" stroke-width="2.5" stroke-linecap="round">
+    <path d="M604 409Q618 425 644 432M593 425Q608 440 628 444"/>
+    <path d="M846 490 858 499M835 495 846 505"/>
+  </g>
+
+  <!-- Roadside details. -->
+  <g fill="none" stroke="#7d9278" stroke-width="3" stroke-linecap="round">
+    <path d="M174 906Q182 881 169 861M179 907Q193 888 205 889M171 907Q161 889 151 889"/>
+    <path d="M1163 906Q1168 879 1159 858M1170 907Q1179 891 1190 886"/>
+  </g>
+  <use href="#flower" x="1235" y="907"/>
+  <use href="#flower" x="1209" y="908" transform="translate(423 318) scale(.65)"/>
+  <g fill="#879b7f">
+    <ellipse cx="240" cy="910" rx="10" ry="3"/>
+    <ellipse cx="1130" cy="911" rx="8" ry="2.5"/>
+  </g>
+  <g fill="#526b5c" font-family="Arial, sans-serif" font-size="12" letter-spacing="2.4">
+    <text x="92" y="945">LESS HURRY. MORE HORIZON.</text>
+    <text x="1308" y="945" text-anchor="end">SVG / 001</text>
+  </g>
+</svg>

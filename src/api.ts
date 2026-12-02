@@ -1,9 +1,7 @@
 import axios from 'axios';
 import type { AccountDto } from './pojo/AccountDto';
 import { store } from '@/stores/storeAuth';
-
-const DEFAULT_API_BASE_URL = 'https://your-default-api.com'; // Replace with your actual default API base URL
-const LS_API_BASE_URL = 'PMS_API_BASE_URL';
+import { t } from '@/preferences';
 
 type ApiResponse<T> = {
   success: boolean;
@@ -12,28 +10,21 @@ type ApiResponse<T> = {
   error?: string;
 };
 
-function getAuthToken(): string | null {
-  return (store as any).backendAuthKey || localStorage.getItem('PMS_BACKEND_AUTH_KEY') || null;
-}
-
-function getApiBaseUrl(): string {
-  const rawBaseUrl = (store as any).apiBaseUrl || localStorage.getItem(LS_API_BASE_URL) || DEFAULT_API_BASE_URL;
-  return String(rawBaseUrl).trim().replace(/\/+$/, '') || DEFAULT_API_BASE_URL;
-}
-
 async function request<T>(method: 'get' | 'post', url: string, data?: unknown) {
+  const baseUrl = store.apiBaseUrl.trim().replace(/\/+$/, '');
+  if (!baseUrl) throw new Error(t('请先在设置中保存服务器地址', 'Save a server address in Settings first.'));
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
   };
 
-  const token = getAuthToken();
+  const token = store.backendAuthKey;
   if (token) {
     headers['Authorization'] = `Bearer ${token}`;
   }
 
   const response = await axios.request<T>({
     method,
-    url: `${getApiBaseUrl()}${url}`,
+    url: `${baseUrl}${url}`,
     data,
     headers,
     timeout: 10000,
@@ -49,7 +40,7 @@ export async function healthCheck() {
 export async function getAllAccAPI(): Promise<AccountDto[]> {
   const response = await request<ApiResponse<AccountDto[]>>('get', '/controller/list');
   if (!response.success) {
-    throw new Error(response.error || response.message || '获取账号列表失败');
+    throw new Error(response.error || response.message || t('获取账号列表失败', 'Could not load accounts.'));
   }
 
   return response.data ?? [];
@@ -58,7 +49,7 @@ export async function getAllAccAPI(): Promise<AccountDto[]> {
 export async function addAccountAPI(payload: Partial<AccountDto>): Promise<number> {
   const response = await request<ApiResponse<{ id: number }>>('post', '/controller/add', payload);
   if (!response.success) {
-    throw new Error(response.error || response.message || '新增账号失败');
+    throw new Error(response.error || response.message || t('新增账号失败', 'Could not add the account.'));
   }
 
   return response.data?.id ?? 0;
@@ -67,21 +58,21 @@ export async function addAccountAPI(payload: Partial<AccountDto>): Promise<numbe
 export async function deleteAccountAPI(id: number): Promise<void> {
   const response = await request<ApiResponse<unknown>>('post', '/controller/delete', { id });
   if (!response.success) {
-    throw new Error(response.error || response.message || '删除账号失败');
+    throw new Error(response.error || response.message || t('删除账号失败', 'Could not delete the account.'));
   }
 }
 
 export async function updateAccountAPI(payload: Partial<AccountDto>): Promise<void> {
   const response = await request<ApiResponse<unknown>>('post', '/controller/update', payload);
   if (!response.success) {
-    throw new Error(response.error || response.message || '更新账号失败');
+    throw new Error(response.error || response.message || t('更新账号失败', 'Could not update the account.'));
   }
 }
 
 export async function rotateAccountsAPI(items: Array<{ id: number; acc: string; pin: string }>): Promise<void> {
   const response = await request<ApiResponse<unknown>>('post', '/controller/rotate', { items });
   if (!response.success) {
-    throw new Error(response.error || response.message || '轮转失败');
+    throw new Error(response.error || response.message || t('轮转失败', 'Could not rotate keys.'));
   }
 }
 

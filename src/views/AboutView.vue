@@ -2,19 +2,23 @@
 import { ShieldCheck } from '@lucide/vue'
 import { NCard, NTag } from 'naive-ui'
 import PageHeader from '@/components/PageHeader.vue'
+import { t } from '@/preferences'
 import appConfig from '../../src-tauri/tauri.conf.json'
 </script>
 
 <template>
   <section class="workspace-page">
-    <PageHeader :title="`关于 ${appConfig.productName}`" />
+    <PageHeader :title="t(`关于 ${appConfig.productName}`, `About ${appConfig.productName}`)" />
 
     <n-card class="content-card about-card">
       <div class="app-details">
         <span class="about-icon"><ShieldCheck :size="29" :stroke-width="1.8" aria-hidden="true" /></span>
         <div>
           <h2>{{ appConfig.productName }}</h2>
-          <p>账号、密码和双重验证码管理工具，支持 Windows 和 Android。</p>
+          <p>{{ t(
+            '账号、密码和双重验证码管理工具，支持 Windows 和 Android。',
+            'Manage accounts, passwords and two-factor codes on Windows and Android.',
+          ) }}</p>
         </div>
         <n-tag round :bordered="false" type="info">v{{ appConfig.version }}</n-tag>
       </div>

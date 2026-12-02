@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
-import { ChevronLeft, ChevronRight, FolderOpen, RefreshCw } from '@lucide/vue'
+import { t } from '@/preferences'
+import { computed, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue'
+import { ChevronDown, ChevronLeft, ChevronRight, FolderOpen, RefreshCw } from '@lucide/vue'
 import { NAlert, NButton, NCard, NEmpty, NSpin, useMessage } from 'naive-ui'
 import { RouterLink } from 'vue-router'
 import { getAllAccAPI } from '@/api'
 import AccountList from '@/components/AccountList.vue'
-import PageHeader from '@/components/PageHeader.vue'
 import { useAccDtosStore } from '@/stores/accDtos'
 
 const PAGE_SIZE = 20
@@ -16,13 +16,22 @@ const refreshing = ref(false)
 const refreshFailed = ref(false)
 const currentPage = ref(1)
 
-const categories = computed(() => {
-  const names = new Set<string>()
-  for (const account of accounts.accDtos) {
-    if (account.classify) names.add(account.classify)
+const categories = computed(() => accounts.categories)
+const categoriesExpanded = ref(false)
+const categoryList = ref<HTMLElement>()
+const categoryListId = `browse-categories-${useId()}`
+
+async function toggleCategories() {
+  categoriesExpanded.value = !categoriesExpanded.value
+  if (categoriesExpanded.value) return
+  await nextTick()
+  // Keep the active category in view when returning to the single scrolling row.
+  const list = categoryList.value
+  const selected = list?.querySelector<HTMLElement>('[aria-pressed="true"]')
+  if (list && selected) {
+    list.scrollLeft = Math.max(0, selected.offsetLeft - (list.clientWidth - selected.offsetWidth) / 2)
   }
-  return [...names].sort()
-})
+}
 
 const selectedClassify = ref<string | null>(categories.value[0] ?? null)
 const displayedAccounts = computed(() => {
@@ -63,7 +72,7 @@ async function loadAccounts(showSuccess = true) {
     if (request !== latestRefresh) return
     accounts.replaceAccounts(freshAccounts)
     hasLoaded.value = true
-    if (showSuccess) message.success('账号列表已刷新')
+    if (showSuccess) message.success(t('账号列表已刷新', 'Accounts refreshed'))
   } catch {
     if (request === latestRefresh) refreshFailed.value = true
   } finally {
@@ -75,85 +84,92 @@ onBeforeUnmount(() => { latestRefresh++ })
 </script>
 
 <template>
-  <section class="workspace-page">
-    <PageHeader title="浏览账号" description="按分类查看和管理已保存的账号。">
-      <template #actions>
-        <n-button type="primary" :loading="refreshing" @click="loadAccounts()">
-          <template #icon><RefreshCw :size="16" /></template>
-          刷新账号
-        </n-button>
-      </template>
-    </PageHeader>
-
-    <n-alert v-if="refreshFailed" type="error" title="刷新失败">
-      请检查服务器地址和连接后重试。
+  <section class="workspace-page" :aria-label="t('浏览账号', 'Browse accounts')">
+    <n-alert v-if="refreshFailed" type="error" :title="t('刷新失败', 'Refresh failed')">
+      {{ t('请检查服务器地址和连接后重试。', 'Check the server address and connection, then try again.') }}
     </n-alert>
 
     <n-card v-if="categories.length" class="content-card filter-card">
-      <div class="filter-bar" role="group" aria-label="按分类筛选">
-        <span class="filter-label">分类</span>
-        <n-button
-          size="small"
-          :secondary="selectedClassify === null"
-          :quaternary="selectedClassify !== null"
-          :type="selectedClassify === null ? 'primary' : 'default'"
-          :aria-pressed="selectedClassify === null"
-          @click="selectCategory(null)"
-        >全部</n-button>
-        <n-button
-          v-for="category in categories"
-          :key="category"
-          size="small"
-          :secondary="selectedClassify === category"
-          :quaternary="selectedClassify !== category"
-          :type="selectedClassify === category ? 'primary' : 'default'"
-          :aria-pressed="selectedClassify === category"
-          :title="category"
-          class="filter-chip"
-          @click="selectCategory(category)"
-        ><span>{{ category }}</span></n-button>
+      <div class="filter-bar">
+        <span class="filter-label">{{ t('分类', 'Category') }}</span>
+        <div
+          :id="categoryListId"
+          ref="categoryList"
+          class="category-options"
+          :class="{ 'is-expanded': categoriesExpanded }"
+          role="group"
+          :aria-label="t('按分类筛选', 'Filter by category')"
+        >
+          <button type="button" class="filter-chip" :class="{ selected: selectedClassify === null }" :aria-pressed="selectedClassify === null" @click="selectCategory(null)">{{ t('全部', 'All') }}</button>
+          <button
+            v-for="category in categories"
+            :key="category"
+            type="button"
+            class="filter-chip"
+            :class="{ selected: selectedClassify === category }"
+            :aria-pressed="selectedClassify === category"
+            :title="category"
+            @click="selectCategory(category)"
+          ><span>{{ category }}</span></button>
+        </div>
+        <button
+          type="button"
+          class="filter-toggle"
+          :class="{ 'is-expanded': categoriesExpanded }"
+          :aria-expanded="categoriesExpanded"
+          :aria-controls="categoryListId"
+          :aria-label="categoriesExpanded ? t('收起分类', 'Collapse categories') : t('展开全部分类', 'Expand all categories')"
+          :title="categoriesExpanded ? t('收起分类', 'Collapse categories') : t('展开全部分类', 'Expand all categories')"
+          @click="toggleCategories"
+        ><ChevronDown :size="18" aria-hidden="true" /></button>
       </div>
     </n-card>
 
     <section class="account-results" aria-labelledby="browse-results-title" :aria-busy="refreshing">
       <div class="results-heading">
         <div class="result-title">
-          <h2 id="browse-results-title">账号列表</h2>
-          <span v-if="hasLoaded" role="status">{{ displayedAccounts.length }} 条</span>
+          <h2 id="browse-results-title">{{ t('账号列表', 'Accounts') }}</h2>
+          <span v-if="hasLoaded" role="status">{{ t(displayedAccounts.length + ' 条', displayedAccounts.length + (displayedAccounts.length === 1 ? ' account' : ' accounts')) }}</span>
         </div>
-        <nav v-if="totalPages > 1" class="pagination-actions" aria-label="账号列表分页">
-          <n-button
-            size="small"
-            secondary
-            aria-label="上一页"
-            :disabled="currentPage <= 1"
-            @click="currentPage--"
-          >
-            <template #icon><ChevronLeft :size="16" /></template>
+        <div class="results-actions">
+          <n-button size="small" round secondary :loading="refreshing" @click="loadAccounts()">
+            <template #icon><RefreshCw :size="16" /></template>
+            {{ t('刷新账号', 'Refresh accounts') }}
           </n-button>
-          <span aria-live="polite">第 {{ currentPage }} / {{ totalPages }} 页</span>
-          <n-button
-            size="small"
-            secondary
-            aria-label="下一页"
-            :disabled="currentPage >= totalPages"
-            @click="currentPage++"
-          >
-            <template #icon><ChevronRight :size="16" /></template>
-          </n-button>
-        </nav>
+          <nav v-if="totalPages > 1" class="pagination-actions" :aria-label="t('账号列表分页', 'Account list pagination')">
+            <n-button
+              size="small"
+              secondary
+              :aria-label="t('上一页', 'Previous page')"
+              :disabled="currentPage <= 1"
+              @click="currentPage--"
+            >
+              <template #icon><ChevronLeft :size="16" /></template>
+            </n-button>
+            <span aria-live="polite">{{ t(`第 ${currentPage} / ${totalPages} 页`, `Page ${currentPage} of ${totalPages}`) }}</span>
+            <n-button
+              size="small"
+              secondary
+              :aria-label="t('下一页', 'Next page')"
+              :disabled="currentPage >= totalPages"
+              @click="currentPage++"
+            >
+              <template #icon><ChevronRight :size="16" /></template>
+            </n-button>
+          </nav>
+        </div>
       </div>
 
       <AccountList v-if="pageAccounts.length" :accounts="pageAccounts" @changed="loadAccounts(false)" />
       <div v-else-if="refreshing" class="empty-panel">
-        <n-spin size="small" description="正在刷新账号列表" />
+        <n-spin size="small" :description="t('正在刷新账号列表', 'Refreshing accounts')" />
       </div>
       <div v-else class="empty-panel">
-        <n-empty :description="!hasLoaded ? '当前设备暂无账号缓存，点击刷新从服务器获取。' : '此处暂无账号。'">
+        <n-empty :description="!hasLoaded ? t('当前设备暂无账号缓存，点击刷新从服务器获取。', 'No accounts cached on this device. Refresh to load from the server.') : t('此处暂无账号。', 'No accounts here yet.')">
           <template #icon><FolderOpen :size="34" :stroke-width="1.65" /></template>
           <template v-if="hasLoaded" #extra>
             <RouterLink to="/add-account" custom v-slot="{ href, navigate }">
-              <n-button tag="a" :href="href" secondary type="primary" @click="navigate">新增账号</n-button>
+              <n-button tag="a" :href="href" secondary type="primary" @click="navigate">{{ t('新增账号', 'Add account') }}</n-button>
             </RouterLink>
           </template>
         </n-empty>
@@ -167,7 +183,13 @@ onBeforeUnmount(() => { latestRefresh++ })
   padding: 10px 13px;
 }
 
-.filter-bar,
+.filter-bar {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  min-width: 0;
+}
+
 .result-title {
   display: flex;
   flex-wrap: wrap;
@@ -177,25 +199,67 @@ onBeforeUnmount(() => { latestRefresh++ })
 }
 
 .filter-label {
+  display: flex;
+  align-items: center;
+  flex: none;
+  min-height: 36px;
   margin-inline: 3px;
   color: var(--pms-muted);
   font-size: 13px;
   font-weight: 600;
 }
 
-.filter-chip {
-  max-width: 100%;
+.category-options {
+  position: relative;
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
 }
 
-.filter-chip :deep(.n-button__content) {
-  min-width: 0;
+.category-options::-webkit-scrollbar { display: none; }
+.category-options.is-expanded { flex-wrap: wrap; overflow: visible; }
+
+.filter-chip,
+.filter-toggle {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  padding: 5px 12px;
+  border: 0;
+  border-radius: 18px;
+  background: transparent;
+  color: var(--pms-muted);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
 }
+
+.filter-chip:hover,
+.filter-toggle:hover { background: var(--pms-subtle); color: var(--pms-text); }
+.filter-chip.selected { background: var(--pms-accent-soft); color: var(--pms-accent); font-weight: 600; }
+.filter-toggle { width: 36px; padding: 0; }
+.filter-toggle svg { transition: transform 160ms ease; }
+.filter-toggle.is-expanded svg { transform: rotate(180deg); }
+.category-options.is-expanded .filter-chip { max-width: 100%; }
 
 .filter-chip span {
-  max-width: 20ch;
+  min-width: 0;
+  max-width: 22ch;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.category-options.is-expanded .filter-chip span {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .account-results {
@@ -216,4 +280,8 @@ onBeforeUnmount(() => { latestRefresh++ })
   font-size: 13px;
   white-space: nowrap;
 }
+
+.results-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px 12px; margin-left: auto; }
+@media (pointer: coarse) { .filter-label, .filter-chip, .filter-toggle { min-height: 42px; } .filter-toggle { width: 42px; } }
+@media (prefers-reduced-motion: reduce) { .filter-toggle svg { transition: none; } }
 </style>

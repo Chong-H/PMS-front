@@ -1,46 +1,24 @@
-import { createRouter, createWebHistory,createWebHashHistory  } from 'vue-router'
-import HomeView from '../views/HomeView.vue'
-import SettingsView from '../views/SettingsView.vue'
+import { createRouter, createWebHashHistory } from 'vue-router'
+import { workspaceReady } from '@/startup'
+
+const settings = () => import('../views/SettingsView.vue')
 const router = createRouter({
-  // history: createWebHistory(import.meta.env.BASE_URL),
   history: createWebHashHistory(),
   routes: [
-    {
-      path: '/',
-      name: 'home',
-      component: HomeView,
-    },{
-      path: '/settings', // 2. 配置路由路径
-      name: 'settings',
-      component: SettingsView
-    },
-    {
-      path: '/about',
-      name: 'about',
-      // route level code-splitting
-      // this generates a separate chunk (About.[hash].js) for this route
-      // which is lazy-loaded when the route is visited.
-      component: () => import('../views/AboutView.vue'),
-    },{
-      path: '/Browse',
-      name: 'Browse',
-      // route level code-splitting
-      // this generates a separate chunk (About.[hash].js) for this route
-      // which is lazy-loaded when the route is visited.
-      component: () => import('../views/BrowseView.vue'),
-    },{
-      path: '/add-account',
-      name: 'AddAccount',
-      component: () => import('../views/AddAccount.vue'),
-    },{
-      path: '/Queryview',
-      name: 'Queryview',
-      // route level code-splitting
-      // this generates a separate chunk (About.[hash].js) for this route
-      // which is lazy-loaded when the route is visited.
-      component: () => import('../views/Query.vue'),
-    },
+    { path: '/', name: 'home', component: () => import('../views/HomeView.vue') },
+    { path: '/Browse', name: 'Browse', component: () => import('../views/BrowseView.vue') },
+    { path: '/Queryview', name: 'Queryview', component: () => import('../views/Query.vue') },
+    { path: '/add-account', name: 'AddAccount', component: () => import('../views/AddAccount.vue') },
+    { path: '/2fa', name: 'two-factor', component: () => import('../views/TwoFactorView.vue') },
+    { path: '/settings', name: 'settings', component: settings },
+    { path: '/settings/:section(language|theme|server|keys)', name: 'settings-section', component: settings },
+    { path: '/splash-settings', name: 'splash-settings', component: () => import('../views/SplashSettings.vue') },
+    { path: '/notice', name: 'notice', component: () => import('../views/NoticeView.vue') },
+    { path: '/about', name: 'about', component: () => import('../views/AboutView.vue') },
   ],
 })
+
+// Hold the first navigation, including direct links, before loading its component.
+router.beforeEach(() => workspaceReady)
 
 export default router

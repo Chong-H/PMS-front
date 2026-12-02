@@ -1,4 +1,5 @@
 import type { Router } from 'vue-router'
+import { launchState } from './startup'
 
 declare global {
   interface Window {
@@ -28,6 +29,7 @@ export function installAndroidBackHandler(router: Router) {
   let returningHome = false
 
   window.pmsHandleAndroidBack = () => {
+    if (launchState.value !== 'ready') return false
     if (returningHome || dismissOverlay()) return true
     if (router.currentRoute.value.path === '/') return false
 

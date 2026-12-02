@@ -2,6 +2,18 @@
 ## About this  project
 This is the front end for PassEPEE.
 
+## 开屏动画教程
+
+[盾牌撕裂绿色遮罩的开屏动画](docs/splash-animation/README.md)：包含分层蒙版、裂口几何、Vue 3 完整源码、启动接入、参数调整和排错方法。
+
+## AList UI 资料访问教程
+
+[AList 前端 UI 资料访问与使用教程](docs/alist-ui-access-guide.md) 包含网页访问、资料下载、API 和 WebDAV 示例，以及交给其它 AI 的使用说明。
+
+## Android 闪退排查记录
+
+[返回退出后重开闪退的原因与解决方案](docs/android-back-reopen-crash.md) 记录了触发条件、原生退出链路、修复实现和验证结果。
+
 ### Safty
 the communication between front and end is encrypted with aes
 the communication between database and back-end is encrypt with a simple function i written

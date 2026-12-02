@@ -6,6 +6,15 @@ export const useAccDtosStore = defineStore('accDtos', {
   state: () => ({
     accDtos: [] as AccountDto[],
   }),
+  getters: {
+    categories(state): string[] {
+      const names = new Set<string>()
+      for (const account of state.accDtos) {
+        if (account.classify?.trim()) names.add(account.classify)
+      }
+      return [...names].sort()
+    },
+  },
   actions: {
     restoreCache() {
       const cached = loadAccountsFromCache()

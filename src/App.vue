@@ -1,55 +1,27 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { RouterLink, RouterView, useRoute } from 'vue-router'
-import { FolderOpen, House, Info, Moon, Plus, Search, Settings, ShieldCheck, Sun } from '@lucide/vue'
-import { darkTheme, NConfigProvider, NDialogProvider, NMessageProvider, zhCN } from 'naive-ui'
+import { Fingerprint, FolderOpen, House, Info, Search, Settings, Timer } from '@lucide/vue'
+import { darkTheme, dateEnUS, dateZhCN, enUS, NButton, NConfigProvider, NDialogProvider, NMessageProvider, zhCN } from 'naive-ui'
 import { blackGreenThemeOverrides, lightGreenThemeOverrides } from '@/theme'
+import { language, t, theme } from '@/preferences'
+import { exitLockedApp, launchState, verifyStartup } from '@/startup'
 import AppSplash from '@/components/AppSplash.vue'
 import appConfig from '../src-tauri/tauri.conf.json'
 
 const appName = appConfig.productName
 
-const navItems = [
-  { to: '/', label: '首页', shortLabel: '首页', icon: House },
-  { to: '/Browse', label: '浏览账号', shortLabel: '浏览', icon: FolderOpen },
-  { to: '/Queryview', label: '查询账号', shortLabel: '查询', icon: Search },
-  { to: '/add-account', label: '新增账号', shortLabel: '新增', icon: Plus },
-  { to: '/settings', label: '设置', shortLabel: '设置', icon: Settings },
-]
-
-type Theme = 'dark' | 'light'
-
-const themeStorageKey = 'pms-theme'
-
-function readTheme(): Theme {
-  try {
-    return localStorage.getItem(themeStorageKey) === 'light' ? 'light' : 'dark'
-  } catch {
-    return 'dark'
-  }
-}
-
-const theme = ref<Theme>(readTheme())
+const navItems = computed(() => [
+  { to: '/', label: t('首页', 'Home'), shortLabel: t('首页', 'Home'), icon: House },
+  { to: '/Browse', label: t('浏览账号', 'Browse accounts'), shortLabel: t('浏览', 'Browse'), icon: FolderOpen },
+  { to: '/Queryview', label: t('查询账号', 'Search accounts'), shortLabel: t('查询', 'Search'), icon: Search },
+  { to: '/2fa', label: t('2FA 验证码', '2FA codes'), shortLabel: '2FA', icon: Timer },
+])
 const isDark = computed(() => theme.value === 'dark')
-const themeToggleLabel = computed(() => isDark.value ? '切换到白绿配色' : '切换到黑绿配色')
-const themeToggleIcon = computed(() => isDark.value ? Sun : Moon)
-
-function toggleTheme() {
-  theme.value = isDark.value ? 'light' : 'dark'
-}
-
-watch(theme, (value) => {
-  document.documentElement.dataset.pmsTheme = value
-  try {
-    localStorage.setItem(themeStorageKey, value)
-  } catch {
-    // The selected palette still applies for the current session.
-  }
-}, { immediate: true })
 
 const route = useRoute()
 const content = ref<HTMLElement | null>(null)
-const showSplash = ref(true)
+const inSettings = computed(() => route.path === '/settings' || route.path.startsWith('/settings/'))
 
 watch(() => route.path, () => {
   content.value?.scrollTo({ top: 0 })
@@ -59,23 +31,43 @@ watch(() => route.path, () => {
 
 <template>
   <n-config-provider
-    :locale="zhCN"
+    :locale="language === 'en' ? enUS : zhCN"
+    :date-locale="language === 'en' ? dateEnUS : dateZhCN"
     :theme="isDark ? darkTheme : null"
     :theme-overrides="isDark ? blackGreenThemeOverrides : lightGreenThemeOverrides"
   >
     <n-message-provider placement="top" :max="3">
       <n-dialog-provider>
         <Transition name="splash">
-          <AppSplash v-if="showSplash" @complete="showSplash = false" />
+          <AppSplash v-if="launchState === 'splash'" @complete="verifyStartup" />
         </Transition>
-        <div class="app-shell" :inert="showSplash">
-          <aside class="desktop-rail" aria-label="应用导航">
-            <RouterLink to="/" class="brand" :aria-label="`${appName} 首页`">
-              <span class="brand-icon"><ShieldCheck :size="22" aria-hidden="true" /></span>
-              <span class="brand-text"><strong>{{ appName }}</strong><span>账号管理</span></span>
-            </RouterLink>
+        <main v-if="launchState !== 'splash' && launchState !== 'ready'" class="launch-lock">
+          <div class="lock-panel">
+            <span class="lock-icon"><Fingerprint :size="36" aria-hidden="true" /></span>
+            <h1>{{ t('解锁', 'Unlock') }} {{ appName }}</h1>
+            <p role="status" aria-live="polite">
+              <template v-if="launchState === 'verifying'">{{ t('请完成系统身份验证。', 'Verify your identity in the system prompt.') }}</template>
+              <template v-else-if="launchState === 'cancelled'">{{ t('验证已取消，账号库仍处于锁定状态。', 'Verification was cancelled. Your vault is locked.') }}</template>
+              <template v-else>{{ t('暂时无法完成验证。请检查设备的解锁设置后重试。', 'Verification is unavailable. Check your device unlock settings and try again.') }}</template>
+            </p>
+            <div v-if="launchState !== 'verifying'" class="lock-actions">
+              <n-button round type="primary" @click="verifyStartup">{{ t('重新验证', 'Try again') }}</n-button>
+              <n-button round secondary @click="exitLockedApp">{{ t('退出', 'Exit') }}</n-button>
+            </div>
+          </div>
+        </main>
+        <div v-if="launchState === 'ready'" class="app-shell">
+          <aside class="desktop-rail" :aria-label="t('应用导航', 'App navigation')">
+            <div class="rail-brand">
+              <RouterLink to="/settings" class="header-action" :class="{ selected: inSettings }" :title="t('设置', 'Settings')" :aria-label="t('设置', 'Settings')">
+                <Settings :size="22" aria-hidden="true" />
+              </RouterLink>
+              <RouterLink to="/" class="brand" :aria-label="`${appName} ${t('首页', 'home')}`">
+                <span class="brand-text"><strong>{{ appName }}</strong><span>{{ t('账号管理', 'Password manager') }}</span></span>
+              </RouterLink>
+            </div>
 
-            <nav class="desktop-nav" aria-label="主导航">
+            <nav class="desktop-nav" :aria-label="t('主导航', 'Main navigation')">
               <RouterLink
                 v-for="item in navItems"
                 :key="item.to"
@@ -89,42 +81,23 @@ watch(() => route.path, () => {
             </nav>
 
             <div class="rail-footer">
-              <button
-                type="button"
-                class="rail-link rail-theme-toggle"
-                :aria-label="themeToggleLabel"
-                :title="themeToggleLabel"
-                @click="toggleTheme"
-              >
-                <component :is="themeToggleIcon" :size="18" :stroke-width="1.8" aria-hidden="true" />
-                {{ isDark ? '切换白绿' : '切换黑绿' }}
-              </button>
               <RouterLink to="/about" class="rail-link" exact-active-class="is-active">
                 <Info :size="18" :stroke-width="1.8" aria-hidden="true" />
-                关于 {{ appName }}
+                {{ t('关于', 'About') }} {{ appName }}
               </RouterLink>
             </div>
           </aside>
 
           <header class="mobile-brand">
-            <RouterLink to="/" class="brand" :aria-label="`${appName} 首页`">
-              <span class="brand-icon"><ShieldCheck :size="20" aria-hidden="true" /></span>
+            <RouterLink to="/settings" class="header-action" :class="{ selected: inSettings }" :title="t('设置', 'Settings')" :aria-label="t('设置', 'Settings')">
+              <Settings :size="22" aria-hidden="true" />
+            </RouterLink>
+            <RouterLink to="/" class="brand" :aria-label="`${appName} ${t('首页', 'home')}`">
               <span class="brand-text"><strong>{{ appName }}</strong></span>
             </RouterLink>
-            <div class="mobile-header-actions">
-              <button
-                type="button"
-                class="mobile-header-action"
-                :aria-label="themeToggleLabel"
-                :title="themeToggleLabel"
-                @click="toggleTheme"
-              >
-                <component :is="themeToggleIcon" :size="21" :stroke-width="1.8" aria-hidden="true" />
-              </button>
-              <RouterLink to="/about" class="mobile-header-action mobile-about" :aria-label="`关于 ${appName}`">
-                <Info :size="21" aria-hidden="true" />
-              </RouterLink>
-            </div>
+            <RouterLink to="/about" class="header-action" :aria-label="`${t('关于', 'About')} ${appName}`">
+              <Info :size="21" aria-hidden="true" />
+            </RouterLink>
           </header>
 
           <main ref="content" id="app-content" class="app-content" tabindex="-1">
@@ -133,7 +106,7 @@ watch(() => route.path, () => {
             </div>
           </main>
 
-          <nav class="mobile-nav" aria-label="主导航">
+          <nav class="mobile-nav" :aria-label="t('主导航', 'Main navigation')">
             <RouterLink
               v-for="item in navItems"
               :key="item.to"
@@ -197,20 +170,26 @@ watch(() => route.path, () => {
   color: inherit;
 }
 
-.desktop-rail .brand {
-  padding-inline: 8px;
-}
-
-.brand-icon {
+.rail-brand { display: flex; align-items: center; gap: 8px; }
+.header-action, .lock-icon {
   display: grid;
-  flex: 0 0 auto;
-  width: 37px;
-  height: 37px;
+  flex: none;
   place-items: center;
+  width: 44px;
+  height: 44px;
   border-radius: 50%;
-  background: var(--pms-subtle);
+  color: var(--pms-muted);
+}
+.header-action:hover, .header-action.selected, .header-action[aria-current="page"], .lock-icon {
+  background: var(--pms-accent-soft);
   color: var(--pms-accent);
 }
+.launch-lock { display: grid; min-height: 100vh; min-height: 100dvh; place-items: center; padding: 24px; }
+.lock-panel { display: grid; justify-items: center; gap: 12px; max-width: 360px; text-align: center; }
+.lock-icon { width: 76px; height: 76px; margin-bottom: 6px; }
+.lock-panel h1 { font-size: 26px; font-weight: 700; line-height: 1.2; }
+.lock-panel p { color: var(--pms-muted); }
+.lock-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 6px; }
 
 .brand-text {
   display: grid;
@@ -265,14 +244,6 @@ watch(() => route.path, () => {
   margin-top: auto;
   padding: 11px 3px 3px;
   border-top: 1px solid var(--pms-line);
-}
-
-.rail-theme-toggle {
-  width: 100%;
-  border: 0;
-  background: transparent;
-  text-align: start;
-  cursor: pointer;
 }
 
 .app-content {
@@ -336,46 +307,13 @@ watch(() => route.path, () => {
     color: var(--pms-text);
   }
 
-  .mobile-brand .brand-icon {
-    width: 35px;
-    height: 35px;
-  }
-
-  .mobile-header-actions {
-    display: flex;
-    align-items: center;
-    gap: 2px;
-  }
-
-  .mobile-header-action {
-    display: grid;
-    width: 44px;
-    height: 44px;
-    place-items: center;
-    border: 0;
-    border-radius: 50%;
-    background: transparent;
-    color: var(--pms-muted);
-    cursor: pointer;
-  }
-
-  .mobile-header-action:hover {
-    color: var(--pms-text);
-    background: var(--pms-subtle);
-  }
-
-  .mobile-about[aria-current="page"] {
-    color: var(--pms-accent);
-    background: var(--pms-accent-soft);
-  }
-
   .app-content {
     padding: 24px max(17px, env(safe-area-inset-right)) 26px max(17px, env(safe-area-inset-left));
   }
 
   .mobile-nav {
     display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     padding: 5px max(3px, env(safe-area-inset-right))
       max(5px, env(safe-area-inset-bottom)) max(3px, env(safe-area-inset-left));
     border-top: 1px solid var(--pms-line);

@@ -61,14 +61,15 @@ function intToBigEndianBytes(value: number): Uint8Array {
  * @param secret   Base32 编码的共享密钥
  * @param timeStep 时间步长（秒），默认 30
  * @param digits   验证码位数，默认 6
+ * @param timestamp 生成验证码所用的 Unix 毫秒时间戳
  */
-export function generateTOTP(secret: string, timeStep = 30, digits = 6): string {
+export function generateTOTP(secret: string, timeStep = 30, digits = 6, timestamp = Date.now()): string {
   const keyBytes = base32Decode(secret);
   if (keyBytes.length === 0) {
     throw new Error('Invalid Base32 secret');
   }
 
-  const counter = Math.floor(Date.now() / 1000 / timeStep);
+  const counter = Math.floor(timestamp / 1000 / timeStep);
   const counterBytes = intToBigEndianBytes(counter);
 
   const keyWordArray = CryptoJS.enc.Hex.parse(bytesToHex(keyBytes));

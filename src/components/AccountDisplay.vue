@@ -1,10 +1,12 @@
 <script setup lang="ts">
-import { computed, reactive, ref, watch } from 'vue'
+import { t } from '@/preferences'
+import { computed, reactive, ref } from 'vue'
 import { Copy, Ellipsis, Eye, KeyRound, Pencil, ShieldCheck, Trash2 } from '@lucide/vue'
-import { NButton, NDrawer, NDrawerContent, NDropdown, NForm, NTag, useMessage } from 'naive-ui'
+import { NButton, NDrawer, NDrawerContent, NDropdown, NForm, useMessage } from 'naive-ui'
 import type { DropdownOption } from 'naive-ui'
 import { deleteAccountAPI, updateAccountAPI } from '@/api'
-import { generateTOTP } from '@/lib/totp'
+import { getAccountCode, isTwoFactorAccount, useCodeClock } from '@/lib/accountCodes'
+import { useCopyValue } from '@/lib/copyValue'
 import type { AccountDto } from '@/pojo/AccountDto'
 import { useAccDtosStore } from '@/stores/accDtos'
 import { decrypt, encrypt } from '@/stores/decode'
@@ -18,17 +20,17 @@ const emit = defineEmits<{ changed: [] }>()
 const message = useMessage()
 const accounts = useAccDtosStore()
 
-const accountName = computed(() => props.account.web || '未命名账号')
-const isTwoFactor = computed(() => props.account.classify?.trim().toLowerCase() === '2fa')
-const pinLabel = computed(() => isTwoFactor.value ? '2FA 密钥' : '密码')
-const totpCode = ref('')
-const totpValid = ref(true)
+const accountName = computed(() => props.account.web || t('未命名账号', 'Unnamed account'))
+const isTwoFactor = computed(() => isTwoFactorAccount(props.account))
+const pinLabel = computed(() => isTwoFactor.value ? t('2FA 密钥', '2FA secret') : t('密码', 'Password'))
+const { windowStart, secondsLeft } = useCodeClock(isTwoFactor)
+const totpCode = computed(() => getAccountCode(props.account, store.aeskey, windowStart.value))
+const copyValue = useCopyValue()
 
 const actionsOpen = ref(false)
 const drawerOpen = ref(false)
 const drawerMode = ref<'details' | 'edit' | 'delete'>('details')
-const drawerTitles = { details: '账号详情', edit: '编辑账号', delete: '删除账号' }
-const drawerTitle = computed(() => drawerTitles[drawerMode.value])
+const drawerTitle = computed(() => ({ details: t('账号详情', 'Account details'), edit: t('编辑账号', 'Edit account'), delete: t('删除账号', 'Delete account') })[drawerMode.value])
 const detailsReady = ref(false)
 const deleteReady = ref(false)
 const editSubmitting = ref(false)
@@ -37,21 +39,21 @@ const drawerSubmitting = computed(() => editSubmitting.value || deleteSubmitting
 const detailsBody = ref<HTMLElement | null>(null)
 const editForm = reactive({ web: '', acc: '', pin: '', description: '', classify: '' })
 const originalEditData = { ...editForm }
-const accountActions: DropdownOption[] = [
-  { label: '编辑账号', key: 'edit' },
-  { label: '删除账号', key: 'delete', props: { style: { color: 'var(--pms-danger)' } } },
-]
+const accountActions = computed<DropdownOption[]>(() => [
+  { label: t('编辑账号', 'Edit account'), key: 'edit' },
+  { label: t('删除账号', 'Delete account'), key: 'delete', props: { style: { color: 'var(--pms-danger)' } } },
+])
 
 function resolveValue(value: string | null): { text: string; copy: string | null } {
-  if (!value) return { text: '未填写', copy: null }
-  if (!store.aeskey) return { text: '未选择 AES 密钥', copy: null }
+  if (!value) return { text: t('未填写', 'Not provided'), copy: null }
+  if (!store.aeskey) return { text: t('未选择 AES 密钥', 'No AES key selected'), copy: null }
   try {
     const resolved = decrypt(value, store.aeskey)
     if (resolved) return { text: resolved, copy: resolved }
   } catch {
     // Leave a readable status when the key cannot decrypt this value.
   }
-  return { text: '无法解密', copy: null }
+  return { text: t('无法解密', 'Unable to decrypt'), copy: null }
 }
 
 const detailValues = computed(() => {
@@ -62,69 +64,15 @@ const detailValues = computed(() => {
   }
 })
 
-function refreshTotp() {
-  totpCode.value = ''
-  if (!isTwoFactor.value || !store.aeskey || !props.account.pin) return
-
-  try {
-    const secret = decrypt(props.account.pin, store.aeskey)
-    if (!secret) return
-    totpCode.value = generateTOTP(secret)
-    const remaining = 30 - (Math.floor(Date.now() / 1000) % 30)
-    totpValid.value = remaining > 5
-  } catch {
-    totpValid.value = false
-  }
-}
-
-watch(isTwoFactor, (enabled, _, onCleanup) => {
-  refreshTotp()
-  if (enabled) {
-    const timer = window.setInterval(refreshTotp, 1000)
-    onCleanup(() => window.clearInterval(timer))
-  }
-}, { immediate: true })
-
-async function copyValue(value: string, label: string, container = document.body) {
-  try {
-    await navigator.clipboard.writeText(value)
-  } catch {
-    if (!container.isConnected) return
-    const field = document.createElement('textarea')
-    const previousFocus = document.activeElement
-    field.value = value
-    field.readOnly = true
-    field.tabIndex = -1
-    field.style.position = 'fixed'
-    field.style.opacity = '0'
-    container.appendChild(field)
-    try {
-      field.select()
-      if (!document.execCommand('copy')) {
-        message.error('无法复制' + label)
-        return
-      }
-    } catch {
-      message.error('无法复制' + label)
-      return
-    } finally {
-      field.remove()
-      if (previousFocus instanceof HTMLElement) previousFocus.focus({ preventScroll: true })
-    }
-  }
-
-  message.success(label + '已复制')
-}
-
 function copyTotp() {
-  const code = totpCode.value
-  if (code) return copyValue(code, '验证码')
+  const code = getAccountCode(props.account, store.aeskey)
+  if (code) return copyValue(code, t('验证码', 'code'))
 }
 
 function copyDetail(field: 'acc' | 'pin') {
   const value = detailValues.value?.[field].copy
   if (value && detailsBody.value) {
-    return copyValue(value, field === 'acc' ? '账号' : pinLabel.value, detailsBody.value)
+    return copyValue(value, field === 'acc' ? t('账号', 'Account') : pinLabel.value, detailsBody.value)
   }
 }
 
@@ -177,7 +125,7 @@ async function submitEdit() {
     && editForm.web === originalEditData.web
     && editForm.description === originalEditData.description
     && editForm.classify === originalEditData.classify) {
-    message.info('账号信息没有改动')
+    message.info(t('账号信息没有改动', 'No changes to save'))
     drawerOpen.value = false
     return
   }
@@ -196,10 +144,10 @@ async function submitEdit() {
     await updateAccountAPI(updated)
     accounts.updateAccount(updated)
     drawerOpen.value = false
-    message.success('账号已更新')
+    message.success(t('账号已更新', 'Account updated'))
     emit('changed')
   } catch {
-    message.error('更新失败，请检查服务器配置或稍后重试')
+    message.error(t('更新失败，请检查服务器配置或稍后重试', 'Update failed. Check your server settings and try again.'))
   } finally {
     editSubmitting.value = false
   }
@@ -222,10 +170,10 @@ async function submitDelete() {
     await deleteAccountAPI(id)
     accounts.removeAccount(id)
     drawerOpen.value = false
-    message.success('账号已删除')
+    message.success(t('账号已删除', 'Account deleted'))
     emit('changed')
   } catch {
-    message.error('删除失败，请稍后重试')
+    message.error(t('删除失败，请稍后重试', 'Deletion failed. Try again.'))
   } finally {
     deleteSubmitting.value = false
   }
@@ -246,23 +194,20 @@ function selectAction(key: string | number) {
       <div class="entry-info">
         <div class="entry-heading">
           <h3>{{ accountName }}</h3>
-          <n-tag
+          <span
             v-if="account.classify"
             :title="account.classify"
-            :type="isTwoFactor ? 'info' : 'default'"
-            size="small"
-            :bordered="false"
-            round
+            class="entry-category"
           >
             <span class="entry-tag">{{ account.classify }}</span>
-          </n-tag>
+          </span>
         </div>
         <p v-if="account.description?.trim()" class="entry-description">{{ account.description }}</p>
       </div>
       <div class="entry-actions">
         <n-button size="small" secondary type="primary" @click="openDetails">
           <template #icon><Eye :size="16" /></template>
-          查看
+          {{ t('查看', 'View') }}
         </n-button>
         <n-dropdown
           v-if="account.id !== null"
@@ -270,7 +215,7 @@ function selectAction(key: string | number) {
           trigger="click"
           placement="bottom-end"
           :options="accountActions"
-          :menu-props="() => ({ role: 'menu', 'aria-label': '账号操作' })"
+          :menu-props="() => ({ role: 'menu', 'aria-label': t('账号操作', 'Account actions') })"
           :node-props="() => ({ role: 'menuitem' })"
           @select="selectAction"
         >
@@ -280,7 +225,7 @@ function selectAction(key: string | number) {
             size="small"
             aria-haspopup="menu"
             :aria-expanded="actionsOpen"
-            :aria-label="accountName + '的更多操作'"
+            :aria-label="t(accountName + '的更多操作', 'More actions for ' + accountName)"
           >
             <template #icon><Ellipsis :size="19" /></template>
           </n-button>
@@ -289,13 +234,13 @@ function selectAction(key: string | number) {
     </div>
 
     <div v-if="isTwoFactor" class="totp-row">
-      <span class="totp-label">2FA 验证码</span>
-      <span class="totp-code" :class="{ 'expires-soon': totpCode && !totpValid }">
+      <span class="totp-label">{{ t('2FA 验证码', '2FA code') }}</span>
+      <span class="totp-code" :class="{ 'expires-soon': totpCode && secondsLeft <= 5 }">
         {{ totpCode || '—' }}
       </span>
       <n-button size="small" quaternary :disabled="!totpCode" @click="copyTotp">
         <template #icon><Copy :size="15" /></template>
-        复制
+        {{ t('复制', 'Copy') }}
       </n-button>
     </div>
 
@@ -316,18 +261,18 @@ function selectAction(key: string | number) {
         <div v-if="drawerMode === 'details'" class="drawer-body">
           <div class="detail-heading">
             <h2>{{ accountName }}</h2>
-            <n-tag v-if="account.classify" size="small" round>{{ account.classify }}</n-tag>
+            <span v-if="account.classify" class="entry-category detail-category">{{ account.classify }}</span>
           </div>
-          <p class="sr-only" role="status">{{ detailValues ? '账号详情已显示' : '' }}</p>
+          <p class="sr-only" role="status">{{ detailValues ? t('账号详情已显示', 'Account details are ready') : '' }}</p>
           <div v-if="detailValues" ref="detailsBody">
             <dl class="detail-fields">
               <div class="credential-field">
-                <dt>账号</dt>
+                <dt>{{ t('账号', 'Account') }}</dt>
                 <dd>{{ detailValues.acc.text }}</dd>
                 <dd class="credential-action">
                   <n-button size="small" secondary type="primary" :disabled="!detailValues.acc.copy" @click="copyDetail('acc')">
                     <template #icon><Copy :size="15" aria-hidden="true" /></template>
-                    复制账号
+                    {{ t('复制账号', 'Copy account') }}
                   </n-button>
                 </dd>
               </div>
@@ -337,17 +282,17 @@ function selectAction(key: string | number) {
                 <dd class="credential-action">
                   <n-button size="small" secondary type="primary" :disabled="!detailValues.pin.copy" @click="copyDetail('pin')">
                     <template #icon><Copy :size="15" aria-hidden="true" /></template>
-                    复制{{ pinLabel }}
+                    {{ t('复制' + pinLabel, 'Copy ' + pinLabel) }}
                   </n-button>
                 </dd>
               </div>
-              <div v-if="account.description?.trim()"><dt>备注</dt><dd>{{ account.description }}</dd></div>
+              <div v-if="account.description?.trim()"><dt>{{ t('备注', 'Notes') }}</dt><dd>{{ account.description }}</dd></div>
             </dl>
           </div>
           <CountdownProgress
             v-else-if="drawerOpen"
             :duration-ms="1000"
-            label="正在准备显示账号详情"
+            :label="t('正在准备显示账号详情', 'Preparing account details')"
             @complete="detailsReady = true"
           />
         </div>
@@ -371,32 +316,32 @@ function selectAction(key: string | number) {
         <div v-else class="drawer-body delete-confirmation">
           <span class="delete-icon" aria-hidden="true"><Trash2 :size="24" :stroke-width="1.8" /></span>
           <div class="delete-copy">
-            <h2>删除「{{ accountName }}」？</h2>
-            <p>删除后无法在应用内撤销。</p>
+            <h2>{{ t('删除「' + accountName + '」？', 'Delete “' + accountName + '”?') }}</h2>
+            <p>{{ t('删除后无法在应用内撤销。', 'Deleting this account cannot be undone.') }}</p>
           </div>
           <CountdownProgress
             v-if="drawerOpen && !deleteReady"
             :duration-ms="3000"
-            label="等待启用删除按钮"
+            :label="t('等待启用删除按钮', 'Waiting to enable deletion')"
             @complete="deleteReady = true"
           />
-          <p class="sr-only" role="status">{{ deleteReady ? '现在可以确认删除' : '' }}</p>
+          <p class="sr-only" role="status">{{ deleteReady ? t('现在可以确认删除', 'You can now confirm deletion') : '' }}</p>
         </div>
 
         <template #footer>
           <div v-if="drawerMode === 'edit'" class="section-actions">
-            <n-button :disabled="editSubmitting" @click="drawerOpen = false">取消</n-button>
-            <n-button type="primary" :loading="editSubmitting" @click="submitEdit">保存修改</n-button>
+            <n-button :disabled="editSubmitting" @click="drawerOpen = false">{{ t('取消', 'Cancel') }}</n-button>
+            <n-button type="primary" :loading="editSubmitting" @click="submitEdit">{{ t('保存修改', 'Save changes') }}</n-button>
           </div>
           <div v-else-if="drawerMode === 'delete'" class="section-actions">
-            <n-button :disabled="deleteSubmitting" @click="drawerOpen = false">取消</n-button>
+            <n-button :disabled="deleteSubmitting" @click="drawerOpen = false">{{ t('取消', 'Cancel') }}</n-button>
             <n-button type="error" :disabled="!deleteReady || deleteSubmitting" :loading="deleteSubmitting" @click="submitDelete">
-              确认删除
+              {{ t('确认删除', 'Confirm deletion') }}
             </n-button>
           </div>
           <n-button v-else-if="detailValues && account.id !== null" secondary type="primary" @click="openEditor">
             <template #icon><Pencil :size="16" /></template>
-            编辑账号
+            {{ t('编辑账号', 'Edit account') }}
           </n-button>
         </template>
       </n-drawer-content>
@@ -448,9 +393,28 @@ function selectAction(key: string | number) {
   overflow-wrap: anywhere;
 }
 
+.entry-category {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  color: var(--pms-muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.entry-category::before {
+  content: '';
+  flex: none;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--pms-accent);
+}
+
 .entry-tag {
   display: block;
-  max-width: 10ch;
+  max-width: 16ch;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -518,7 +482,7 @@ function selectAction(key: string | number) {
   overflow-wrap: anywhere;
 }
 
-.detail-heading :deep(.n-tag) {
+.detail-category {
   max-width: 100%;
   height: auto;
   white-space: normal;

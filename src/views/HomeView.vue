@@ -1,28 +1,26 @@
 <script setup lang="ts">
-import { ArrowRight, FolderOpen, KeyRound, Plus, Search } from '@lucide/vue'
-import { NAlert, NButton } from 'naive-ui'
+import { ArrowRight, FolderOpen, KeyRound, Plus, Search, ShieldAlert } from '@lucide/vue'
+import { NButton } from 'naive-ui'
 import { RouterLink } from 'vue-router'
-import PageHeader from '@/components/PageHeader.vue'
+import { t } from '@/preferences'
 
 const shortcuts = [
-  { to: '/Browse', title: '浏览账号', description: '按分类查看和编辑账号', icon: FolderOpen },
-  { to: '/Queryview', title: '快速查询', description: '按名称或备注查找账号', icon: Search },
-]
+  { to: '/Browse', title: ['浏览账号', 'Browse accounts'], description: ['按分类查看和编辑账号', 'View and edit accounts by category'], icon: FolderOpen },
+  { to: '/Queryview', title: ['快速查询', 'Quick search'], description: ['按名称或备注查找账号', 'Find accounts by name or note'], icon: Search },
+] as const
 </script>
 
 <template>
-  <section class="workspace-page">
-    <PageHeader title="账号工作台" />
-
+  <section class="workspace-page" :aria-label="t('首页', 'Home')">
     <section class="workspace-hero" aria-labelledby="workspace-vault-heading">
       <div class="hero-copy">
-        <h2 id="workspace-vault-heading">你的账号库</h2>
-        <p>保存登录信息、备注和双重验证码密钥。</p>
+        <h2 id="workspace-vault-heading">{{ t('你的账号库', 'Your account vault') }}</h2>
+        <p>{{ t('保存登录信息、备注和双重验证码密钥。', 'Keep login details, notes and two-factor authentication keys together.') }}</p>
 
         <RouterLink to="/add-account" custom v-slot="{ href, navigate }">
           <n-button class="hero-action" tag="a" :href="href" type="primary" round @click="navigate">
             <template #icon><Plus :size="18" aria-hidden="true" /></template>
-            新增账号
+            {{ t('新增账号', 'Add account') }}
           </n-button>
         </RouterLink>
       </div>
@@ -34,22 +32,30 @@ const shortcuts = [
       </div>
     </section>
 
-    <nav class="workspace-shortcuts" aria-label="账号工具">
+    <nav class="workspace-shortcuts" :aria-label="t('账号工具', 'Account tools')">
       <RouterLink v-for="item in shortcuts" :key="item.to" :to="item.to" class="shortcut-link">
         <span class="shortcut-icon" aria-hidden="true">
           <component :is="item.icon" :size="22" :stroke-width="1.8" />
         </span>
         <span class="shortcut-copy">
-          <strong>{{ item.title }}</strong>
-          <span>{{ item.description }}</span>
+          <strong>{{ t(item.title[0], item.title[1]) }}</strong>
+          <span>{{ t(item.description[0], item.description[1]) }}</span>
         </span>
         <ArrowRight class="shortcut-arrow" :size="18" :stroke-width="1.8" aria-hidden="true" />
       </RouterLink>
     </nav>
 
-    <n-alert class="home-notice" type="warning" title="使用说明" :bordered="false">
-      本应用仅供个人使用。请勿用于正式或涉及资金的场景，使用风险由使用者承担。
-    </n-alert>
+    <RouterLink to="/notice" class="shortcut-link notice-link">
+      <span class="shortcut-icon" aria-hidden="true">
+        <ShieldAlert :size="22" :stroke-width="1.8" />
+      </span>
+      <span class="shortcut-copy">
+        <strong>{{ t('安全公告', 'Security notice') }}</strong>
+        <span>{{ t('Root 权限或可疑应用可能导致密码和验证码泄露。', 'Root access or suspicious apps can expose passwords and verification codes.') }}</span>
+        <span class="notice-link-label">{{ t('查看完整公告', 'Read full notice') }}</span>
+      </span>
+      <ArrowRight class="shortcut-arrow" :size="18" :stroke-width="1.8" aria-hidden="true" />
+    </RouterLink>
   </section>
 </template>
 
@@ -176,8 +182,13 @@ const shortcuts = [
   color: var(--pms-muted);
 }
 
-.home-notice {
-  max-width: 780px;
+.notice-link {
+  min-height: 70px;
+}
+
+.shortcut-copy > .notice-link-label {
+  color: var(--pms-accent);
+  font-weight: 650;
 }
 
 @media (max-width: 650px) {
@@ -189,13 +200,13 @@ const shortcuts = [
     background: var(--pms-surface);
   }
 
-  .shortcut-link {
+  .workspace-shortcuts .shortcut-link {
     min-height: 70px;
     border: 0;
     border-radius: 19px 19px 0 0;
   }
 
-  .shortcut-link + .shortcut-link {
+  .workspace-shortcuts .shortcut-link + .shortcut-link {
     border-top: 1px solid var(--pms-line);
     border-radius: 0 0 19px 19px;
   }
