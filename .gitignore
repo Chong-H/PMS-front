@@ -32,3 +32,10 @@ coverage
 # Python release tooling caches
 __pycache__/
 *.py[cod]
+
+# Generated release binaries are distributed through AList, not Git.
+/artifacts/releases/**/*.apk
+/artifacts/releases/**/*.exe
+/artifacts/releases/**/*.msi
+/artifacts/releases/**/*.zip
+/artifacts/releases/**/*.idsig
