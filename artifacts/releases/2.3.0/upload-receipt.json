@@ -1,0 +1,37 @@
+{
+  "version": "2.3.0",
+  "directory": "/NVMe硬盘/PassEPEE/2.3版本",
+  "url": "http://192.168.10.1:5244/NVMe%E7%A1%AC%E7%9B%98/PassEPEE/2.3%E7%89%88%E6%9C%AC",
+  "verifiedFiles": [
+    {
+      "name": "PassEPEE_密码管理_2.3.0_安卓.apk",
+      "bytes": 72042864,
+      "sha256": "7e07f356631c81936f98608032bd02220cb7177567db70fdcbd672474df9f759"
+    },
+    {
+      "name": "PassEPEE_2.3.0_x64-setup.exe",
+      "bytes": 10677678,
+      "sha256": "b3c9d5cef2e4e2e632f952d7fed56d92181dd7c0dbe298ab6a8aaccdbd4d3940"
+    },
+    {
+      "name": "PassEPEE_2.3.0_x64_en-US.msi",
+      "bytes": 11698176,
+      "sha256": "98e6eeb2076c64871c9ee9503153bf146eb705480c574f00ae76ddbd8c63c85a"
+    },
+    {
+      "name": "发布说明.md",
+      "bytes": 2690,
+      "sha256": "d828671b614ec6f01a62aa335948cda7108027e3b8615676d8b979a878caaf02"
+    },
+    {
+      "name": "release-manifest.json",
+      "bytes": 1314,
+      "sha256": "45e4c293745c6e476f52a29bcf08eba88e661b49a96a4151e718abcf9cd98b7a"
+    },
+    {
+      "name": "SHA256SUMS.txt",
+      "bytes": 470,
+      "sha256": "fb00fc69baf271c14ad3ca0f24769d800c90210c2588b04d3ab6d47ca3007971"
+    }
+  ]
+}

@@ -80,6 +80,16 @@ function button(label: string) {
 }
 
 describe('account category input', () => {
+  it('shows an unreadable record without edit or delete actions when its AES key does not match', async () => {
+    useAccDtosStore().replaceAccounts([{
+      id: 8, web: null, acc: null, pin: null, description: null, classify: null, decryptionFailed: true,
+    }])
+    const wrapper = await visit(BrowseView, '/Browse')
+    expect(wrapper.text()).toContain('Unreadable record')
+    expect(wrapper.text()).toContain('original ciphertext is preserved')
+    expect(wrapper.find('.entry-actions').exists()).toBe(false)
+  })
+
   it('selects a deduplicated existing category, then saves new typed text without requiring Enter', async () => {
     useAccDtosStore().replaceAccounts(fixtures)
     await visit(AddAccount, '/add-account')

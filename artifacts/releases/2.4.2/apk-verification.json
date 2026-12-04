@@ -1,0 +1,16 @@
+{
+  "package": "com.pc.pmsdev",
+  "versionCode": 2004002,
+  "versionName": "2.4.2",
+  "abis": [
+    "arm64-v8a",
+    "armeabi-v7a",
+    "x86",
+    "x86_64"
+  ],
+  "signatureVerified": true,
+  "certificateSha256": "ba986121802b1519fb01624041cc35c0138feede23892432f84875cbabe36e68",
+  "sha256": "8467977ac789a9a60c09050ad5d535ba16288fb2661d42ca49209e7dad109729",
+  "bytes": 72522096,
+  "fileName": "PassEPEE_密码管理_2.4.2_安卓.apk"
+}

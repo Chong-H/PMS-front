@@ -1,11 +1,19 @@
 <script setup lang="ts">
 import { t } from '@/preferences'
 import { computed, nextTick, ref, useId } from 'vue'
-import { ChevronDown } from '@lucide/vue'
-import { NAutoComplete, NFormItem, NInput, type AutoCompleteInst } from 'naive-ui'
+import { ChevronDown, RefreshCw } from '@lucide/vue'
+import { NAutoComplete, NButton, NFormItem, NInput, type AutoCompleteInst } from 'naive-ui'
 import { useAccDtosStore } from '@/stores/accDtos'
+import { dataMode } from '@/dataMode'
 
-defineProps<{ categoryLoading?: boolean }>()
+defineProps<{
+  categoryLoading?: boolean
+  ivAcc?: string
+  ivPin?: string
+  accDisabled?: boolean
+  pinDisabled?: boolean
+}>()
+const emit = defineEmits<{ regenerateIv: [field: 'acc' | 'pin'] }>()
 const id = useId()
 const accounts = useAccDtosStore()
 const categoryInput = ref<AutoCompleteInst>()
@@ -68,6 +76,7 @@ function openCategories() {
     <n-form-item :label="t('账号', 'Account')" :label-props="{ for: id + '-account' }" :show-feedback="false">
       <n-input
         v-model:value="acc"
+        :disabled="accDisabled"
         :input-props="{ id: id + '-account', spellcheck: false }"
         :placeholder="t('输入用户名或邮箱', 'Enter a username or email')"
       />
@@ -75,6 +84,7 @@ function openCategories() {
     <n-form-item :label="t('密码或 2FA 密钥', 'Password or 2FA secret')" :label-props="{ for: id + '-pin' }" :show-feedback="false">
       <n-input
         v-model:value="pin"
+        :disabled="pinDisabled"
         type="password"
         show-password-on="click"
         :input-props="{ id: id + '-pin', autocomplete: 'new-password' }"
@@ -84,6 +94,20 @@ function openCategories() {
     <div v-if="$slots.passwordTools" class="field-wide password-tools">
       <slot name="passwordTools" />
     </div>
+    <n-form-item v-if="ivAcc !== undefined" :label="t('账号 IV', 'Account IV')" :label-props="{ for: id + '-iv-acc' }" :show-feedback="false">
+      <div class="iv-field">
+        <n-input :value="ivAcc" readonly :input-props="{ id: id + '-iv-acc', 'aria-label': t('账号 IV', 'Account IV'), spellcheck: false }" :placeholder="t('未提供 IV', 'No IV provided')" />
+        <n-button secondary :disabled="accDisabled" :aria-label="t('重新生成账号 IV', 'Regenerate account IV')" @click="emit('regenerateIv', 'acc')"><template #icon><RefreshCw :size="15" /></template>{{ t('重新生成', 'Regenerate') }}</n-button>
+        <small>{{ accDisabled ? t('当前密钥无法解密账号，不能修改此字段。', 'The current key cannot decrypt the account; this field cannot be changed.') : t('自动随机生成；修改账号时会更新，只能通过按钮重新生成。', 'Generated randomly and refreshed when the account changes. Use the button to regenerate.') }}</small>
+      </div>
+    </n-form-item>
+    <n-form-item v-if="ivPin !== undefined" :label="t('密码 IV', 'Password IV')" :label-props="{ for: id + '-iv-pin' }" :show-feedback="false">
+      <div class="iv-field">
+        <n-input :value="ivPin" readonly :input-props="{ id: id + '-iv-pin', 'aria-label': t('密码 IV', 'Password IV'), spellcheck: false }" :placeholder="t('未提供 IV', 'No IV provided')" />
+        <n-button secondary :disabled="pinDisabled" :aria-label="t('重新生成密码 IV', 'Regenerate password IV')" @click="emit('regenerateIv', 'pin')"><template #icon><RefreshCw :size="15" /></template>{{ t('重新生成', 'Regenerate') }}</n-button>
+        <small>{{ pinDisabled ? t('当前密钥无法解密密码，不能修改此字段。', 'The current key cannot decrypt the password; this field cannot be changed.') : t('自动随机生成；修改密码时会更新，只能通过按钮重新生成。', 'Generated randomly and refreshed when the password changes. Use the button to regenerate.') }}</small>
+      </div>
+    </n-form-item>
     <n-form-item
       class="field-wide"
       :label="t('备注', 'Notes')"
@@ -98,7 +122,7 @@ function openCategories() {
           :input-props="{ id: id + '-description', 'aria-describedby': id + '-description-hint' }"
           :placeholder="t('添加可用于查询的说明', 'Add a searchable note')"
         />
-        <small :id="id + '-description-hint'">{{ t('备注以明文保存。', 'Notes are stored as plain text.') }}</small>
+        <small :id="id + '-description-hint'">{{ dataMode === 'local' ? t('备注随本地账号库一起加密保存。', 'Notes are encrypted with your local vault.') : t('备注以明文保存。', 'Notes are stored as plain text.') }}</small>
       </div>
     </n-form-item>
   </div>
@@ -143,6 +167,20 @@ function openCategories() {
 
 .description-field small {
   color: var(--pms-muted);
+}
+
+.iv-field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 7px;
+  width: 100%;
+  min-width: 0;
+}
+
+.iv-field small {
+  grid-column: 1 / -1;
+  color: var(--pms-muted);
+  line-height: 1.5;
 }
 
 @media (max-width: 650px) {

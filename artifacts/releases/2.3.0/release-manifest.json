@@ -1,0 +1,47 @@
+{
+  "product": "PassEPEE",
+  "version": "2.3.0",
+  "builtAt": "2026-12-03T04:12:46.599137+08:00",
+  "tests": {
+    "frontendPassed": 106
+  },
+  "android": {
+    "package": "com.pc.pmsdev",
+    "versionCode": 2003000,
+    "certificateSha256": "ba986121802b1519fb01624041cc35c0138feede23892432f84875cbabe36e68",
+    "minSdk": 24,
+    "abis": [
+      "arm64-v8a",
+      "armeabi-v7a",
+      "x86",
+      "x86_64"
+    ],
+    "elfLoadAndRelro16KB": true,
+    "zipAlignment16KB": true
+  },
+  "windows": {
+    "architecture": "x64",
+    "productVersion": "2.3.0",
+    "authenticodeSigned": false
+  },
+  "artifacts": [
+    {
+      "name": "PassEPEE_密码管理_2.3.0_安卓.apk",
+      "bytes": 72042864,
+      "sha256": "7e07f356631c81936f98608032bd02220cb7177567db70fdcbd672474df9f759",
+      "signature": "android-release-certificate"
+    },
+    {
+      "name": "PassEPEE_2.3.0_x64-setup.exe",
+      "bytes": 10677678,
+      "sha256": "b3c9d5cef2e4e2e632f952d7fed56d92181dd7c0dbe298ab6a8aaccdbd4d3940",
+      "signature": "not-authenticode-signed"
+    },
+    {
+      "name": "PassEPEE_2.3.0_x64_en-US.msi",
+      "bytes": 11698176,
+      "sha256": "98e6eeb2076c64871c9ee9503153bf146eb705480c574f00ae76ddbd8c63c85a",
+      "signature": "not-authenticode-signed"
+    }
+  ]
+}

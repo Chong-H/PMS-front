@@ -1,17 +1,22 @@
 <script setup lang="ts">
-import { ArrowLeft, ChevronRight, Image, KeyRound, Languages, Palette, Server } from '@lucide/vue'
+import { ArrowLeft, ChevronRight, HardDrive, Image, KeyRound, Languages, Palette, Server, ShieldCheck } from '@lucide/vue'
 import { NButton, NCard, NRadio, NRadioGroup } from 'naive-ui'
 import { computed } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import KeySettings from '@/components/KeySettings.vue'
 import PageHeader from '@/components/PageHeader.vue'
 import ServerSettings from '@/components/ServerSettings.vue'
+import DataSettings from '@/components/DataSettings.vue'
+import SystemSecuritySettings from '@/components/SystemSecuritySettings.vue'
+import GestureUnlockSettings from '@/components/GestureUnlockSettings.vue'
 import { language, setLanguage, setTheme, t, theme } from '@/preferences'
 
 const route = useRoute()
 const sections = [
+  { id: 'security', title: ['安全验证', 'Security verification'], description: ['添加手机和电脑通用的手势解锁，或使用设备系统验证。', 'Add pattern unlock for phone and computer, or use system verification.'], icon: ShieldCheck },
   { id: 'language', title: ['语言', 'Language'], description: ['选择界面显示语言。', 'Choose your display language.'], icon: Languages },
   { id: 'theme', title: ['主题', 'Theme'], description: ['选择黑绿或白绿配色。', 'Choose the dark or light green theme.'], icon: Palette },
+  { id: 'data', title: ['数据模式', 'Data mode'], description: ['切换本地与远端账号库，管理本地加密备份。', 'Switch between local and remote vaults and manage encrypted local backups.'], icon: HardDrive },
   { id: 'server', title: ['服务器连接', 'Server connection'], description: ['配置后端 API 地址和鉴权密钥。', 'Set the backend API address and authentication key.'], icon: Server },
   { id: 'keys', title: ['AES 密钥', 'AES keys'], description: ['管理用于解密账号的密钥。', 'Manage the keys used to decrypt accounts.'], icon: KeyRound },
 ] as const
@@ -117,6 +122,11 @@ function changeTheme(value: string | number | boolean) {
       </n-radio-group>
     </n-card>
 
+    <div v-else-if="section.id === 'security'" class="security-sections">
+      <GestureUnlockSettings />
+      <SystemSecuritySettings />
+    </div>
+    <DataSettings v-else-if="section.id === 'data'" />
     <ServerSettings v-else-if="section.id === 'server'" />
     <KeySettings v-else-if="section.id === 'keys'" />
   </section>
@@ -126,6 +136,7 @@ function changeTheme(value: string | number | boolean) {
 .settings-page {
   max-width: 790px;
 }
+.security-sections { display: grid; gap: 20px; }
 
 .settings-links {
   display: grid;

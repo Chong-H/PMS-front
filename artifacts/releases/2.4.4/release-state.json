@@ -1,0 +1,265 @@
+{
+  "version": "2.4.4",
+  "source": "1ac6c2b44d253276016769488dfe11bc0b22fb62b33cecebf0587d84ff7013e8",
+  "steps": {
+    "frontend": {
+      "outputs": [
+        {
+          "path": "C:\\WorkSpace\\Vscode\\PMS2\\PMS-front\\dist\\assets\\AboutView-ChPNNOgK.js",
+          "bytes": 1004,
+          "mtime_ns": 1796409456844718100
+        },
+        {
+          "path": "C:\\WorkSpace\\Vscode\\PMS2\\PMS-front\\dist\\assets\\AboutView-CYuX63Eu.css",
+          "bytes": 512,
+          "mtime_ns": 1796409456843719100
+        },
+        {
+          "path": "C:\\WorkSpace\\Vscode\\PMS2\\PMS-front\\dist\\assets\\accDtos-BC68KQDW.js",
+          "bytes": 1000,
+          "mtime_ns": 1796409456844718100
+        },
+        {
+          "path": "C:\\WorkSpace\\Vscode\\PMS2\\PMS-front\\dist\\assets\\AccountFields-D8cVer1Y.css",
+          "bytes": 930,
+          "mtime_ns": 1796409456843719100
+        },
+        {
+          "path": "C:\\WorkSpace\\Vscode\\PMS2\\PMS-front\\dist\\assets\\AccountFields-D_6Ep9OO.js",
+          "bytes": 13560,
+          "mtime_ns": 1796409456843719100
+        },
+        {
+          "path": "C:\\WorkSpace\\Vscode\\PMS2\\PMS-front\\dist\\assets\\AccountList-DPdmlG5s.css",
+          "bytes": 4646,
+          "mtime_ns": 1796409456843719100
+        },
+        {
+          "path": "C:\\WorkSpace\\Vscode\\PMS2\\PMS-front\\dist\\assets\\AccountList-rEx2-o7A.js",
+          "bytes": 51662,
+          "mtime_ns": 1796409456843719100
+        },
+        {
+          "path": "C:\\WorkSpace\\Vscode\\PMS2\\PMS-front\\dist\\assets\\AddAccount-BHdzvxl_.css",
+          "bytes": 431,
+          "mtime_ns": 1796409456843719100
+        },
+        {
+          "path": "C:\\WorkSpace\\Vscode\\PMS2\\PMS-front\\dist\\assets\\AddAccount-CdKFnXjK.js",
+          "bytes": 5282,
+          "mtime_ns": 1796409456843719100
+        },
+        {
+          "path": "C:\\WorkSpace\\Vscode\\PMS2\\PMS-front\\dist\\assets\\arrow-left-Ckahb7FS.js",
+          "bytes": 336,
+          "mtime_ns": 1796409456844718100
+        },
+        {
+          "path": "C:\\WorkSpace\\Vscode\\PMS2\\PMS-front\\dist\\assets\\BrowseView-CNifBWDj.js",
+          "bytes": 6302,
+          "mtime_ns": 1796409456843719100
+        },
+        {
+          "path": "C:\\WorkSpace\\Vscode\\PMS2\\PMS-front\\dist\\assets\\BrowseView-Cyow5ZRz.css",
+          "bytes": 2384,
+          "mtime_ns": 1796409456843719100
+        },
+        {
+          "path": "C:\\WorkSpace\\Vscode\\PMS2\\PMS-front\\dist\\assets\\chevron-right-D-ETvn_O.js",
+          "bytes": 301,
+          "mtime_ns": 1796409456843719100
+        },
+        {
+          "path": "C:\\WorkSpace\\Vscode\\PMS2\\PMS-front\\dist\\assets\\copyValue-C6jFfdel.js",
+          "bytes": 2735,
+          "mtime_ns": 1796409456843719100
+        },
+        {
+          "path": "C:\\WorkSpace\\Vscode\\PMS2\\PMS-front\\dist\\assets\\Empty-EuQvvRNZ.js",
+          "bytes": 3929,
+          "mtime_ns": 1796409456844718100
+        },
+        {
+          "path": "C:\\WorkSpace\\Vscode\\PMS2\\PMS-front\\dist\\assets\\HomeView-CLa7mIWm.css",
+          "bytes": 2736,
+          "mtime_ns": 1796409456842719200
+        },
+        {
+          "path": "C:\\WorkSpace\\Vscode\\PMS2\\PMS-front\\dist\\assets\\HomeView-W6QTIOVj.js",
+          "bytes": 3506,
+          "mtime_ns": 1796409456843719100
+        },
+        {
+          "path": "C:\\WorkSpace\\Vscode\\PMS2\\PMS-front\\dist\\assets\\index-4qdyb2dc.css",
+          "bytes": 32690,
+          "mtime_ns": 1796409456842719200
+        },
+        {
+          "path": "C:\\WorkSpace\\Vscode\\PMS2\\PMS-front\\dist\\assets\\index-BNba_deS.js",
+          "bytes": 674590,
+          "mtime_ns": 1796409456845719100
+        },
+        {
+          "path": "C:\\WorkSpace\\Vscode\\PMS2\\PMS-front\\dist\\assets\\NoticeView-Dh2xaKnO.css",
+          "bytes": 47,
+          "mtime_ns": 1796409456843719100
+        },
+        {
+          "path": "C:\\WorkSpace\\Vscode\\PMS2\\PMS-front\\dist\\assets\\NoticeView-DoCfwGdn.js",
+          "bytes": 1803,
+          "mtime_ns": 1796409456844718100
+        },
+        {
+          "path": "C:\\WorkSpace\\Vscode\\PMS2\\PMS-front\\dist\\assets\\PageHeader-9t_Wz2As.css",
+          "bytes": 600,
+          "mtime_ns": 1796409456843719100
+        },
+        {
+          "path": "C:\\WorkSpace\\Vscode\\PMS2\\PMS-front\\dist\\assets\\PageHeader-BUz2l-xz.js",
+          "bytes": 529,
+          "mtime_ns": 1796409456845719100
+        },
+        {
+          "path": "C:\\WorkSpace\\Vscode\\PMS2\\PMS-front\\dist\\assets\\plus-B1EZovF4.js",
+          "bytes": 324,
+          "mtime_ns": 1796409456844718100
+        },
+        {
+          "path": "C:\\WorkSpace\\Vscode\\PMS2\\PMS-front\\dist\\assets\\Popover-BObiBQ7z.js",
+          "bytes": 24426,
+          "mtime_ns": 1796409456843719100
+        },
+        {
+          "path": "C:\\WorkSpace\\Vscode\\PMS2\\PMS-front\\dist\\assets\\Query-BTqw7754.js",
+          "bytes": 30531,
+          "mtime_ns": 1796409456843719100
+        },
+        {
+          "path": "C:\\WorkSpace\\Vscode\\PMS2\\PMS-front\\dist\\assets\\Query-DDnbkMfJ.css",
+          "bytes": 505,
+          "mtime_ns": 1796409456843719100
+        },
+        {
+          "path": "C:\\WorkSpace\\Vscode\\PMS2\\PMS-front\\dist\\assets\\SettingsView-CzgmoMP8.js",
+          "bytes": 123366,
+          "mtime_ns": 1796409456843719100
+        },
+        {
+          "path": "C:\\WorkSpace\\Vscode\\PMS2\\PMS-front\\dist\\assets\\SettingsView-Ig5K3aY_.css",
+          "bytes": 7262,
+          "mtime_ns": 1796409456843719100
+        },
+        {
+          "path": "C:\\WorkSpace\\Vscode\\PMS2\\PMS-front\\dist\\assets\\Spin-DsuuOC3T.js",
+          "bytes": 3389,
+          "mtime_ns": 1796409456843719100
+        },
+        {
+          "path": "C:\\WorkSpace\\Vscode\\PMS2\\PMS-front\\dist\\assets\\SplashSettings-BburdM6K.css",
+          "bytes": 1762,
+          "mtime_ns": 1796409456843719100
+        },
+        {
+          "path": "C:\\WorkSpace\\Vscode\\PMS2\\PMS-front\\dist\\assets\\SplashSettings-CbONAb9Z.js",
+          "bytes": 2367,
+          "mtime_ns": 1796409456844718100
+        },
+        {
+          "path": "C:\\WorkSpace\\Vscode\\PMS2\\PMS-front\\dist\\assets\\Tag-NYSqQctv.js",
+          "bytes": 9849,
+          "mtime_ns": 1796409456844718100
+        },
+        {
+          "path": "C:\\WorkSpace\\Vscode\\PMS2\\PMS-front\\dist\\assets\\TwoFactorView-CAXxPN_x.js",
+          "bytes": 3920,
+          "mtime_ns": 1796409456843719100
+        },
+        {
+          "path": "C:\\WorkSpace\\Vscode\\PMS2\\PMS-front\\dist\\assets\\TwoFactorView-CTMi2uxg.css",
+          "bytes": 970,
+          "mtime_ns": 1796409456843719100
+        },
+        {
+          "path": "C:\\WorkSpace\\Vscode\\PMS2\\PMS-front\\dist\\assets\\use-compitable-D0BEwEbE.js",
+          "bytes": 158,
+          "mtime_ns": 1796409456844718100
+        },
+        {
+          "path": "C:\\WorkSpace\\Vscode\\PMS2\\PMS-front\\dist\\assets\\use-message--DcUWjD0.js",
+          "bytes": 403,
+          "mtime_ns": 1796409456844718100
+        },
+        {
+          "path": "C:\\WorkSpace\\Vscode\\PMS2\\PMS-front\\dist\\assets\\utils-Bjje15XT.js",
+          "bytes": 42601,
+          "mtime_ns": 1796409456843719100
+        },
+        {
+          "path": "C:\\WorkSpace\\Vscode\\PMS2\\PMS-front\\dist\\backgrounds\\wise-梦幻虹彩水晶渐变背景.png",
+          "bytes": 2363421,
+          "mtime_ns": 1796207250494304700
+        },
+        {
+          "path": "C:\\WorkSpace\\Vscode\\PMS2\\PMS-front\\dist\\backgrounds\\wise-绿色青黛流彩纹理背景.png",
+          "bytes": 2994381,
+          "mtime_ns": 1796207250775174700
+        },
+        {
+          "path": "C:\\WorkSpace\\Vscode\\PMS2\\PMS-front\\dist\\backgrounds\\wise-青碧流彩水彩纹理背景.png",
+          "bytes": 2911745,
+          "mtime_ns": 1796207251049106400
+        },
+        {
+          "path": "C:\\WorkSpace\\Vscode\\PMS2\\PMS-front\\dist\\favicon.ico",
+          "bytes": 74559,
+          "mtime_ns": 1796193924513046600
+        },
+        {
+          "path": "C:\\WorkSpace\\Vscode\\PMS2\\PMS-front\\dist\\index.html",
+          "bytes": 1118,
+          "mtime_ns": 1796409456844718100
+        }
+      ],
+      "recipe": "030ac093085ed03813aabdda2ddfabee55eaaff5642d8187fda789d70440fcae",
+      "completed_at": "2026-12-04T18:37:36.999288+00:00"
+    },
+    "windows": {
+      "outputs": [
+        {
+          "path": "C:\\WorkSpace\\Vscode\\PMS2\\PMS-front\\artifacts\\releases\\2.4.4\\PassEPEE_2.4.4_x64-setup.exe",
+          "bytes": 10744209,
+          "mtime_ns": 1796409534297113600
+        },
+        {
+          "path": "C:\\WorkSpace\\Vscode\\PMS2\\PMS-front\\artifacts\\releases\\2.4.4\\PassEPEE_2.4.4_x64_en-US.msi",
+          "bytes": 11780096,
+          "mtime_ns": 1796409520391000000
+        }
+      ],
+      "recipe": "31e013cb0e781932afb6c7cb23c14784bd9b4f2871ccbfbb2fe9bcbfb0bc3569",
+      "completed_at": "2026-12-04T18:38:55.847972+00:00"
+    },
+    "android": {
+      "outputs": [
+        {
+          "path": "C:\\WorkSpace\\Vscode\\PMS2\\PMS-front\\src-tauri\\gen\\android\\app\\build\\outputs\\apk\\universal\\release\\app-universal-release-unsigned.apk",
+          "bytes": 72590045,
+          "mtime_ns": 1796409773756665700
+        }
+      ],
+      "recipe": "d59c0ed8f427c8bb508f4e698b14c1132fe3ae12be40587095f5da0c28b4cdb7",
+      "completed_at": "2026-12-04T18:42:54.198170+00:00"
+    },
+    "sign": {
+      "outputs": [
+        {
+          "path": "C:\\WorkSpace\\Vscode\\PMS2\\PMS-front\\artifacts\\releases\\2.4.4\\PassEPEE_密码管理_2.4.4_安卓.apk",
+          "bytes": 72669552,
+          "mtime_ns": 1796409775856450300
+        }
+      ],
+      "recipe": "246271406e3d1dfc682ead678a4480007084b822c525c40adc65540281834c3c",
+      "completed_at": "2026-12-04T18:42:56.721016+00:00"
+    }
+  }
+}

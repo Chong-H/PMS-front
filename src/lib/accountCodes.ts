@@ -1,6 +1,6 @@
 import { computed, ref, toValue, watch, type MaybeRefOrGetter } from 'vue'
 import type { AccountDto } from '@/pojo/AccountDto'
-import { decrypt } from '@/stores/decode'
+import { decryptAccountField } from '@/stores/decode'
 import { generateTOTP } from './totp'
 
 const period = 30
@@ -40,7 +40,7 @@ export function isTwoFactorAccount(account: AccountDto) {
 export function getAccountCode(account: AccountDto, key: string | null, timestamp = Date.now()): string {
   if (!key || !account.pin || !isTwoFactorAccount(account)) return ''
   try {
-    const secret = decrypt(account.pin, key)?.replace(/[\s-]/g, '')
+    const secret = decryptAccountField(account.pin, key, account.IVpin, account.keyhash)?.replace(/[\s-]/g, '')
     if (!secret || !/^[A-Z2-7]+=*$/i.test(secret)) return ''
     return generateTOTP(secret, period, 6, timestamp)
   } catch {

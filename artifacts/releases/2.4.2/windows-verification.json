@@ -1,0 +1,21 @@
+{
+  "productVersion": "2.4.2",
+  "binaryProductVersion": "2.4.2",
+  "installerProductVersion": "2.4.2",
+  "msiProductVersion": "2.4.2",
+  "msiUpgradeCode": "{36D13464-C298-5E70-B585-6D86A7DE2C5F}",
+  "artifacts": [
+    {
+      "name": "PassEPEE_2.4.2_x64-setup.exe",
+      "bytes": 10707833,
+      "authenticodeStatus": "NotSigned",
+      "sha256": "fe0af65c2b50dff6a8388956d9ef7e3ec29bcb30a3278c7f38b373a654e88c6a"
+    },
+    {
+      "name": "PassEPEE_2.4.2_x64_en-US.msi",
+      "bytes": 11743232,
+      "authenticodeStatus": "NotSigned",
+      "sha256": "6fbbc49a8e5b2fb165c6d22c624aa94ed2a8ab134672af397ca80f43dcb0f611"
+    }
+  ]
+}

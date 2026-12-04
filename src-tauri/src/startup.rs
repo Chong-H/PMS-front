@@ -4,7 +4,7 @@ use tauri::{async_runtime::Mutex, Manager, WebviewWindow};
 #[cfg(target_os = "android")]
 mod android;
 #[cfg(windows)]
-mod windows_hello;
+pub(crate) mod windows_hello;
 
 #[cfg(target_os = "android")]
 use android as platform;
@@ -14,11 +14,11 @@ pub use android::plugin as android_plugin;
 use windows_hello as platform;
 
 #[derive(Default)]
-pub struct PromptLock(Mutex<()>);
+pub struct PromptLock(pub(crate) Mutex<()>);
 
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
-enum Availability {
+pub(crate) enum Availability {
     Available,
     Unconfigured,
     Unavailable,
@@ -50,13 +50,13 @@ async fn verification_status(
 
 #[derive(Clone, Copy, Deserialize)]
 #[serde(rename_all = "lowercase")]
-enum PromptResult {
+pub(crate) enum PromptResult {
     Verified,
     Cancelled,
     Unavailable,
 }
 
-#[derive(Clone, Copy, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum StartupResult {
     Verified,
@@ -94,9 +94,48 @@ pub async fn verify_startup(window: WebviewWindow, language: String) -> StartupR
     }
 }
 
+async fn verify_configured_device<F: std::future::Future<Output = PromptResult>>(
+    probe: impl std::future::Future<Output = Availability>,
+    authenticate: impl FnOnce() -> F,
+) -> StartupResult {
+    // A mode change always needs fresh proof, even on installations whose
+    // original startup policy allows an unconfigured device to open the app.
+    if probe.await != Availability::Available {
+        return StartupResult::Unavailable;
+    }
+    match authenticate().await {
+        PromptResult::Verified => StartupResult::Verified,
+        PromptResult::Cancelled => StartupResult::Cancelled,
+        PromptResult::Unavailable => StartupResult::Unavailable,
+    }
+}
+
+#[tauri::command]
+pub async fn verify_data_mode(window: WebviewWindow, language: String) -> StartupResult {
+    #[cfg(any(windows, target_os = "android"))]
+    {
+        let lock = window.state::<PromptLock>();
+        let Ok(_guard) = lock.0.try_lock() else {
+            return StartupResult::Unavailable;
+        };
+        verify_configured_device(platform::availability(&window), || {
+            platform::authenticate(&window, &language)
+        })
+        .await
+    }
+    #[cfg(not(any(windows, target_os = "android")))]
+    {
+        let _ = (window, language);
+        StartupResult::Unavailable
+    }
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{verification_status, Availability::*};
+    use super::{
+        verification_status, verify_configured_device, Availability::*, PromptResult, StartupResult,
+    };
+    use std::cell::Cell;
     use std::future::ready;
 
     #[test]
@@ -112,6 +151,35 @@ mod tests {
         assert_eq!(check(Unavailable), Available);
         std::fs::remove_file(dir.join("startup-verification-required")).unwrap();
         std::fs::remove_dir(dir).unwrap();
+    }
+
+    #[test]
+    fn data_mode_changes_require_enrollment_and_never_treat_unconfigured_as_success() {
+        for status in [Unconfigured, Unavailable] {
+            let prompts = Cell::new(0);
+            let result =
+                tauri::async_runtime::block_on(verify_configured_device(ready(status), || {
+                    prompts.set(prompts.get() + 1);
+                    ready(PromptResult::Verified)
+                }));
+            assert_eq!(result, StartupResult::Unavailable);
+            assert_eq!(prompts.get(), 0);
+        }
+    }
+
+    #[test]
+    fn data_mode_changes_preserve_verification_cancellation_and_failure() {
+        for (prompt, expected) in [
+            (PromptResult::Verified, StartupResult::Verified),
+            (PromptResult::Cancelled, StartupResult::Cancelled),
+            (PromptResult::Unavailable, StartupResult::Unavailable),
+        ] {
+            let result =
+                tauri::async_runtime::block_on(verify_configured_device(ready(Available), || {
+                    ready(prompt)
+                }));
+            assert_eq!(result, expected);
+        }
     }
 }
 

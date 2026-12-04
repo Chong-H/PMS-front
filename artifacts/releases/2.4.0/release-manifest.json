@@ -1,0 +1,60 @@
+{
+  "product": "PassEPEE",
+  "version": "2.4.0",
+  "builtAt": "2026-12-03T05:49:24.564637+08:00",
+  "tests": {
+    "frontendPassed": 210,
+    "nativeSecurityPassed": 10,
+    "browserWebAuthnPassed": 47
+  },
+  "android": {
+    "package": "com.pc.pmsdev",
+    "versionCode": 2004000,
+    "certificateSha256": "ba986121802b1519fb01624041cc35c0138feede23892432f84875cbabe36e68",
+    "minSdk": 24,
+    "abis": [
+      "arm64-v8a",
+      "armeabi-v7a",
+      "x86",
+      "x86_64"
+    ],
+    "elfLoadAndRelro16KB": true,
+    "zipAlignment16KB": true
+  },
+  "windows": {
+    "architecture": "x64",
+    "productVersion": "2.4.0",
+    "authenticodeSigned": false
+  },
+  "web": {
+    "staticBundle": "PassEPEE_2.4.0_web.zip",
+    "requiresSecureContextForDeviceVerification": true,
+    "verification": "WebAuthn platform authenticator, userVerification required, device-bound credentials only"
+  },
+  "artifacts": [
+    {
+      "name": "PassEPEE_密码管理_2.4.0_安卓.apk",
+      "bytes": 72325488,
+      "sha256": "72dcdd388a490cab153b99cb0e49f15a24946ee2ec161abaed868b64b4c8a1f2",
+      "signature": "android-release-certificate"
+    },
+    {
+      "name": "PassEPEE_2.4.0_x64-setup.exe",
+      "bytes": 10701451,
+      "sha256": "2cf56e8107fbd6289fd5ad5b5941d61f2d7ec46d0535c7e5bf784e971b89b7ff",
+      "signature": "not-authenticode-signed"
+    },
+    {
+      "name": "PassEPEE_2.4.0_x64_en-US.msi",
+      "bytes": 11722752,
+      "sha256": "2a345e408b8f560f17185ec0ce0d0a12cc453ced241be6d361e8a305d5a7005d",
+      "signature": "not-authenticode-signed"
+    },
+    {
+      "name": "PassEPEE_2.4.0_web.zip",
+      "bytes": 8537116,
+      "sha256": "38019d9cf6c10d178684b0c2f4c77a28f89dadc58b90f7dc38b33cca39bde777",
+      "signature": "not-applicable"
+    }
+  ]
+}

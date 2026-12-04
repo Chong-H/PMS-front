@@ -6,13 +6,14 @@ import { createPinia } from 'pinia'
 import * as api from '@/api'
 import { AccountDto } from '@/pojo/AccountDto'
 import { setLanguage } from '@/preferences'
-import { encrypt } from '@/stores/decode'
+import { encrypt, generateIV } from '@/stores/decode'
 import { store } from '@/stores/storeAuth'
 import TwoFactorView from '@/views/TwoFactorView.vue'
 
 const key = '0123456789abcdef'
 const secret = 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ'
-const account = new AccountDto(1, 'Example service', null, encrypt(secret, key), null, ' 2Fa ')
+const pinIv = generateIV()
+const account = new AccountDto(1, 'Example service', null, encrypt(secret, key, pinIv), null, ' 2Fa ', null, pinIv)
 
 function mountPage() {
   return mount(() => h(NMessageProvider, null, { default: () => h(TwoFactorView) }), {
@@ -55,7 +56,8 @@ describe('read-only verification codes', () => {
       expect(page.text()).toContain('359 152')
       store.aeskey = null
       await nextTick()
-      expect(page.get('li button').attributes()).toHaveProperty('disabled')
+      expect(page.findAll('li')).toHaveLength(0)
+      expect(page.text()).not.toContain('Example service')
       expect(page.text()).not.toContain('359 152')
     } finally {
       page.unmount()

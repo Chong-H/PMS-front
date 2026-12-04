@@ -31,6 +31,10 @@ export const store = reactive<StoreState>({
 export function restoreAuthSettings() {
   store.backendAuthKey = localStorage.getItem('PMS_BACKEND_AUTH_KEY') || '';
   store.apiBaseUrl = localStorage.getItem('PMS_API_BASE_URL') || '';
+  restoreAesSettings();
+}
+
+export function restoreAesSettings() {
   store.aesKeyList = localStorage.getItem('PMS_AESKEY_LIST') || '';
   const selected = localStorage.getItem('PMS_AESKEY_SELECTED');
   try {

@@ -5,6 +5,7 @@ import { defineComponent, h } from 'vue'
 import { createMemoryHistory, createRouter, RouterView } from 'vue-router'
 import { setLanguage, setTheme } from '@/preferences'
 import { store } from '@/stores/storeAuth'
+import { decrypt, encrypt, generateIV } from '@/stores/decode'
 import HomeView from '@/views/HomeView.vue'
 import NoticeView from '@/views/NoticeView.vue'
 import SettingsView from '@/views/SettingsView.vue'
@@ -29,6 +30,7 @@ afterEach(() => {
   mounted?.unmount()
   mounted = undefined
   vi.restoreAllMocks()
+  vi.unstubAllGlobals()
 })
 
 async function visit(path: string) {
@@ -38,7 +40,7 @@ async function visit(path: string) {
       { path: '/', component: HomeView },
       { path: '/notice', component: NoticeView },
       { path: '/settings', component: SettingsView },
-      { path: '/settings/:section(language|theme|server|keys)', component: SettingsView },
+      { path: '/settings/:section(security|language|theme|data|server|keys)', component: SettingsView },
       { path: '/Browse', component: HomeView },
       { path: '/Queryview', component: HomeView },
       { path: '/add-account', component: HomeView },
@@ -61,9 +63,22 @@ async function clickButton(page: VueWrapper, label: string) {
 }
 
 describe('split settings and notice', () => {
+  it('offers optional pattern enrollment alongside the existing system verification policy', async () => {
+    const { page } = await visit('/settings/security')
+    expect(page.text()).toContain('安卓：指纹验证')
+    expect(page.text()).toContain('Windows：系统解锁')
+    expect(page.text()).toContain('手势解锁')
+    expect(page.findAll('input, select, .gesture-pad')).toHaveLength(0)
+    expect(page.findAll('button').map(button => button.text())).toEqual(['添加手势'])
+    await clickButton(page, '添加手势')
+    expect(page.findAll('.gesture-pad')).toHaveLength(2)
+    expect(page.text()).toContain('第一步：绘制新手势')
+    expect(page.get('a[href="/settings"]').text()).toBe('返回设置')
+  })
+
   it('updates and persists language and theme and keeps the notice available in English', async () => {
     const { router, page } = await visit('/settings')
-    expect(page.findAll('.settings-link')).toHaveLength(5)
+    expect(page.findAll('.settings-link')).toHaveLength(7)
     await router.push('/settings/language')
     await flushPromises()
     await page.findAll('input[type=radio]')[1].setValue(true)
@@ -151,5 +166,42 @@ describe('split settings and notice', () => {
     expect(localStorage.getItem(listKey)).toBe('["fixture key B","fixture key C"]')
     expect(localStorage.getItem(selectedKey)).toBe('1')
     expect(store.aeskey).toBe('fixture key C')
+  })
+
+  it('generates a compatible random key as a draft and activates it only after adding, selecting and saving', async () => {
+    const originalKey = '0123456789abcdef'
+    localStorage.setItem(listKey, JSON.stringify([originalKey]))
+    localStorage.setItem(selectedKey, '0')
+    store.aeskey = originalKey
+    const { page } = await visit('/settings/keys')
+    await clickButton(page, '随机生成')
+    const generated = page.get<HTMLInputElement>('input[aria-label="新 AES 密钥"]').element.value
+    expect(generated).toHaveLength(32)
+    expect(generated).toMatch(/^[A-Za-z0-9_-]+$/)
+    const iv = generateIV()
+    expect(decrypt(encrypt('随机密钥 round trip', generated, iv), generated, iv)).toBe('随机密钥 round trip')
+    expect(store.aeskey).toBe(originalKey)
+    expect(localStorage.getItem(listKey)).toBe(JSON.stringify([originalKey]))
+    expect(page.findAll('input[type=radio]')).toHaveLength(1)
+
+    await clickButton(page, '添加')
+    await page.findAll('input[type=radio]')[1].setValue(true)
+    expect(store.aeskey).toBe(originalKey)
+    expect(localStorage.getItem(selectedKey)).toBe('0')
+    await clickButton(page, '保存密钥')
+    expect(store.aeskey).toBe(generated)
+    expect(JSON.parse(localStorage.getItem(listKey)!)).toEqual([originalKey, generated])
+    expect(localStorage.getItem(selectedKey)).toBe('1')
+  })
+
+  it('keeps the draft unchanged and reports an error when secure randomness is unavailable', async () => {
+    const { page } = await visit('/settings/keys')
+    await page.get('input[aria-label="新 AES 密钥"]').setValue('keep this manual draft')
+    vi.stubGlobal('crypto', undefined)
+    await clickButton(page, '随机生成'); await flushPromises()
+    expect(page.get<HTMLInputElement>('input[aria-label="新 AES 密钥"]').element.value).toBe('keep this manual draft')
+    expect(document.body.textContent).toContain('当前环境无法安全生成随机密钥')
+    expect(localStorage.getItem(listKey)).toBeNull()
+    expect(store.aeskey).toBeNull()
   })
 })

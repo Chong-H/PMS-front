@@ -5,6 +5,7 @@ import { ChevronDown, ChevronLeft, ChevronRight, FolderOpen, RefreshCw } from '@
 import { NAlert, NButton, NCard, NEmpty, NSpin, useMessage } from 'naive-ui'
 import { RouterLink } from 'vue-router'
 import { getAllAccAPI } from '@/api'
+import { dataMode } from '@/dataMode'
 import AccountList from '@/components/AccountList.vue'
 import { useAccDtosStore } from '@/stores/accDtos'
 
@@ -86,7 +87,7 @@ onBeforeUnmount(() => { latestRefresh++ })
 <template>
   <section class="workspace-page" :aria-label="t('浏览账号', 'Browse accounts')">
     <n-alert v-if="refreshFailed" type="error" :title="t('刷新失败', 'Refresh failed')">
-      {{ t('请检查服务器地址和连接后重试。', 'Check the server address and connection, then try again.') }}
+      {{ dataMode === 'local' ? t('请检查当前 AES 密钥，以及设备存储是否可用。', 'Check the selected AES key and device storage, then try again.') : t('请检查服务器地址和连接后重试。', 'Check the server address and connection, then try again.') }}
     </n-alert>
 
     <n-card v-if="categories.length" class="content-card filter-card">
@@ -165,7 +166,7 @@ onBeforeUnmount(() => { latestRefresh++ })
         <n-spin size="small" :description="t('正在刷新账号列表', 'Refreshing accounts')" />
       </div>
       <div v-else class="empty-panel">
-        <n-empty :description="!hasLoaded ? t('当前设备暂无账号缓存，点击刷新从服务器获取。', 'No accounts cached on this device. Refresh to load from the server.') : t('此处暂无账号。', 'No accounts here yet.')">
+        <n-empty :description="!hasLoaded ? (dataMode === 'local' ? t('请先解锁本地账号库。', 'Unlock your local vault first.') : t('当前设备暂无账号缓存，点击刷新从服务器获取。', 'No accounts cached on this device. Refresh to load from the server.')) : t('此处暂无账号。', 'No accounts here yet.')">
           <template #icon><FolderOpen :size="34" :stroke-width="1.65" /></template>
           <template v-if="hasLoaded" #extra>
             <RouterLink to="/add-account" custom v-slot="{ href, navigate }">

@@ -1,0 +1,45 @@
+{
+  "version": "2.4.4",
+  "service": "http://192.168.10.1:5244",
+  "destination": "/NVMe硬盘/PassEPEE/2.4.4版本",
+  "mode": "direct-webdav",
+  "directory_url": "http://192.168.10.1:5244/NVMe%E7%A1%AC%E7%9B%98/PassEPEE/2.4.4%E7%89%88%E6%9C%AC",
+  "selected_files": [
+    "PassEPEE_密码管理_2.4.4_安卓.apk",
+    "PassEPEE_2.4.4_x64-setup.exe",
+    "PassEPEE_2.4.4_x64_en-US.msi",
+    "发布说明.md"
+  ],
+  "status": "completed",
+  "files": [
+    {
+      "name": "PassEPEE_密码管理_2.4.4_安卓.apk",
+      "bytes": 72669552,
+      "mtime_ns": 1796409775856450300,
+      "http_status": 201,
+      "url": "http://192.168.10.1:5244/NVMe%E7%A1%AC%E7%9B%98/PassEPEE/2.4.4%E7%89%88%E6%9C%AC/PassEPEE_%E5%AF%86%E7%A0%81%E7%AE%A1%E7%90%86_2.4.4_%E5%AE%89%E5%8D%93.apk"
+    },
+    {
+      "name": "PassEPEE_2.4.4_x64-setup.exe",
+      "bytes": 10744209,
+      "mtime_ns": 1796409534297113600,
+      "http_status": 201,
+      "url": "http://192.168.10.1:5244/NVMe%E7%A1%AC%E7%9B%98/PassEPEE/2.4.4%E7%89%88%E6%9C%AC/PassEPEE_2.4.4_x64-setup.exe"
+    },
+    {
+      "name": "PassEPEE_2.4.4_x64_en-US.msi",
+      "bytes": 11780096,
+      "mtime_ns": 1796409520391000000,
+      "http_status": 201,
+      "url": "http://192.168.10.1:5244/NVMe%E7%A1%AC%E7%9B%98/PassEPEE/2.4.4%E7%89%88%E6%9C%AC/PassEPEE_2.4.4_x64_en-US.msi"
+    },
+    {
+      "name": "发布说明.md",
+      "bytes": 2618,
+      "mtime_ns": 1796409482916832200,
+      "http_status": 201,
+      "url": "http://192.168.10.1:5244/NVMe%E7%A1%AC%E7%9B%98/PassEPEE/2.4.4%E7%89%88%E6%9C%AC/%E5%8F%91%E5%B8%83%E8%AF%B4%E6%98%8E.md"
+    }
+  ],
+  "updated_at_utc": "2026-12-04T18:42:59.779602+00:00"
+}

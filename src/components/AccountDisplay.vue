@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { t } from '@/preferences'
-import { computed, reactive, ref } from 'vue'
+import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { Copy, Ellipsis, Eye, KeyRound, Pencil, ShieldCheck, Trash2 } from '@lucide/vue'
 import { NButton, NDrawer, NDrawerContent, NDropdown, NForm, useMessage } from 'naive-ui'
 import type { DropdownOption } from 'naive-ui'
@@ -9,8 +9,8 @@ import { getAccountCode, isTwoFactorAccount, useCodeClock } from '@/lib/accountC
 import { useCopyValue } from '@/lib/copyValue'
 import type { AccountDto } from '@/pojo/AccountDto'
 import { useAccDtosStore } from '@/stores/accDtos'
-import { decrypt, encrypt } from '@/stores/decode'
-import { store } from '@/stores/storeAuth'
+import { decryptAccountField, encrypt, encryptRotationField, generateIV } from '@/stores/decode'
+import { accountEncryptionKey, dataMode, dataSourceRevision } from '@/dataMode'
 import AccountFields from './AccountFields.vue'
 import CountdownProgress from './CountdownProgress.vue'
 
@@ -19,12 +19,14 @@ const emit = defineEmits<{ changed: [] }>()
 
 const message = useMessage()
 const accounts = useAccDtosStore()
+let mounted = true
+onBeforeUnmount(() => { mounted = false })
 
-const accountName = computed(() => props.account.web || t('未命名账号', 'Unnamed account'))
+const accountName = computed(() => props.account.decryptionFailed ? t('无法解密的记录', 'Unreadable record') : props.account.web || t('未命名账号', 'Unnamed account'))
 const isTwoFactor = computed(() => isTwoFactorAccount(props.account))
 const pinLabel = computed(() => isTwoFactor.value ? t('2FA 密钥', '2FA secret') : t('密码', 'Password'))
 const { windowStart, secondsLeft } = useCodeClock(isTwoFactor)
-const totpCode = computed(() => getAccountCode(props.account, store.aeskey, windowStart.value))
+const totpCode = computed(() => getAccountCode(props.account, accountEncryptionKey.value, windowStart.value))
 const copyValue = useCopyValue()
 
 const actionsOpen = ref(false)
@@ -37,19 +39,45 @@ const editSubmitting = ref(false)
 const deleteSubmitting = ref(false)
 const drawerSubmitting = computed(() => editSubmitting.value || deleteSubmitting.value)
 const detailsBody = ref<HTMLElement | null>(null)
-const editForm = reactive({ web: '', acc: '', pin: '', description: '', classify: '' })
+const editForm = reactive({ web: '', acc: '', pin: '', description: '', classify: '', IVacc: '', IVpin: '' })
 const originalEditData = { ...editForm }
+const editableCredentials = reactive({ acc: true, pin: true })
+let initializingEditor = false
+
+function regenerateIv(field: 'acc' | 'pin') {
+  if (drawerSubmitting.value || !editableCredentials[field]) return
+  try {
+    editForm[field === 'acc' ? 'IVacc' : 'IVpin'] = generateIV()
+  } catch (error) {
+    // Never save changed plaintext with a previous nonce if randomness fails.
+    editForm[field === 'acc' ? 'IVacc' : 'IVpin'] = ''
+    message.error(error instanceof Error ? error.message : t('无法生成随机 IV', 'Could not generate a random IV'))
+  }
+}
+
+for (const field of ['acc', 'pin'] as const) {
+  watch(() => editForm[field], value => {
+    if (initializingEditor || !drawerOpen.value || drawerMode.value !== 'edit') return
+    const ivField = field === 'acc' ? 'IVacc' : 'IVpin'
+    if (value === originalEditData[field]) editForm[ivField] = originalEditData[ivField]
+    else regenerateIv(field)
+  }, { flush: 'sync' })
+}
+
+watch(dataSourceRevision, () => { drawerOpen.value = false }, { flush: 'sync' })
 const accountActions = computed<DropdownOption[]>(() => [
   { label: t('编辑账号', 'Edit account'), key: 'edit' },
   { label: t('删除账号', 'Delete account'), key: 'delete', props: { style: { color: 'var(--pms-danger)' } } },
 ])
 
-function resolveValue(value: string | null): { text: string; copy: string | null } {
+function resolveValue(value: string | null, iv?: string | null): { text: string; copy: string | null } {
   if (!value) return { text: t('未填写', 'Not provided'), copy: null }
-  if (!store.aeskey) return { text: t('未选择 AES 密钥', 'No AES key selected'), copy: null }
+  if (!accountEncryptionKey.value) return { text: t('未选择 AES 密钥', 'No AES key selected'), copy: null }
   try {
-    const resolved = decrypt(value, store.aeskey)
+    const resolved = decryptAccountField(value, accountEncryptionKey.value, iv, props.account.keyhash)
+    if (resolved === null) throw new Error('Unable to decrypt')
     if (resolved) return { text: resolved, copy: resolved }
+    if (resolved === '') return { text: t('未填写', 'Not provided'), copy: null }
   } catch {
     // Leave a readable status when the key cannot decrypt this value.
   }
@@ -59,13 +87,13 @@ function resolveValue(value: string | null): { text: string; copy: string | null
 const detailValues = computed(() => {
   if (!drawerOpen.value || drawerMode.value !== 'details' || !detailsReady.value) return null
   return {
-    acc: resolveValue(props.account.acc),
-    pin: resolveValue(props.account.pin),
+    acc: resolveValue(props.account.acc, props.account.IVacc),
+    pin: resolveValue(props.account.pin, props.account.IVpin),
   }
 })
 
 function copyTotp() {
-  const code = getAccountCode(props.account, store.aeskey)
+  const code = getAccountCode(props.account, accountEncryptionKey.value)
   if (code) return copyValue(code, t('验证码', 'code'))
 }
 
@@ -77,40 +105,51 @@ function copyDetail(field: 'acc' | 'pin') {
 }
 
 function openDetails() {
-  if (drawerSubmitting.value) return
+  if (drawerSubmitting.value || props.account.decryptionFailed) return
   detailsReady.value = false
   drawerMode.value = 'details'
   drawerOpen.value = true
 }
 
-function decryptForEdit(value: string | null): string {
-  if (!value || !store.aeskey) return value ?? ''
+function decryptForEdit(field: 'acc' | 'pin'): string {
+  const value = props.account[field]
+  editableCredentials[field] = true
+  if (!value) return ''
   try {
-    return decrypt(value, store.aeskey) ?? value
+    if (!accountEncryptionKey.value) throw new Error('Missing AES key')
+    const iv = props.account[field === 'acc' ? 'IVacc' : 'IVpin']
+    const plaintext = decryptAccountField(value, accountEncryptionKey.value, iv, props.account.keyhash)
+    if (plaintext === null) throw new Error('Unable to decrypt')
+    return plaintext
   } catch {
-    return value
+    editableCredentials[field] = false
+    return ''
   }
 }
 
 function openEditor() {
-  const { id, web, acc, pin, description, classify } = props.account
-  if (id === null || drawerSubmitting.value) return
+  const { id, web, description, classify, IVacc, IVpin } = props.account
+  if (id === null || drawerSubmitting.value || props.account.decryptionFailed) return
 
+  initializingEditor = true
   Object.assign(editForm, {
     web: web ?? '',
-    acc: decryptForEdit(acc),
-    pin: decryptForEdit(pin),
+    acc: decryptForEdit('acc'),
+    pin: decryptForEdit('pin'),
     description: description ?? '',
     classify: classify ?? '',
+    IVacc: IVacc ?? '',
+    IVpin: IVpin ?? '',
   })
   Object.assign(originalEditData, editForm)
+  initializingEditor = false
   drawerMode.value = 'edit'
   drawerOpen.value = true
 }
 
 function clearEditor() {
   if (drawerOpen.value) return
-  Object.assign(editForm, { web: '', acc: '', pin: '', description: '', classify: '' })
+  Object.assign(editForm, { web: '', acc: '', pin: '', description: '', classify: '', IVacc: '', IVpin: '' })
   Object.assign(originalEditData, editForm)
 }
 
@@ -119,8 +158,12 @@ async function submitEdit() {
   const id = account.id
   if (id === null || editSubmitting.value) return
 
-  const accountChanged = editForm.acc !== originalEditData.acc
-  const pinChanged = editForm.pin !== originalEditData.pin
+  const accountChanged = editForm.acc !== originalEditData.acc || editForm.IVacc !== originalEditData.IVacc
+  const pinChanged = editForm.pin !== originalEditData.pin || editForm.IVpin !== originalEditData.IVpin
+  if ((accountChanged || pinChanged) && !accountEncryptionKey.value) {
+    message.warning(t('请先在设置中选择 AES 密钥', 'Select an AES key in Settings first'))
+    return
+  }
   if (!accountChanged && !pinChanged
     && editForm.web === originalEditData.web
     && editForm.description === originalEditData.description
@@ -131,23 +174,35 @@ async function submitEdit() {
   }
 
   editSubmitting.value = true
+  const revision = dataSourceRevision.value
+  let encrypting = true
   try {
-    const key = store.aeskey ?? ''
-    const updated: AccountDto = {
-      id,
-      web: editForm.web || null,
-      description: editForm.description || null,
-      classify: editForm.classify || null,
-      acc: accountChanged ? (editForm.acc ? encrypt(editForm.acc, key) : null) : account.acc,
-      pin: pinChanged ? (editForm.pin ? encrypt(editForm.pin, key) : null) : account.pin,
+    const key = accountEncryptionKey.value ?? ''
+    // Historical rows keep the explicit marker for single-field updates: adding
+    // a row-wide hash here would misclassify an untouched legacy CBC field.
+    const encryptField = dataMode.value === 'remote' && /^[0-9a-f]{64}$/.test(account.keyhash ?? '')
+      ? encryptRotationField : encrypt
+    const patch: Partial<AccountDto> = { id }
+    for (const field of ['web', 'description', 'classify'] as const) {
+      if (editForm[field] !== originalEditData[field]) patch[field] = editForm[field] || null
     }
-    await updateAccountAPI(updated)
-    accounts.updateAccount(updated)
+    if (accountChanged) {
+      patch.acc = encryptField(editForm.acc, key, editForm.IVacc)
+      patch.IVacc = editForm.IVacc
+    }
+    if (pinChanged) {
+      patch.pin = encryptField(editForm.pin, key, editForm.IVpin)
+      patch.IVpin = editForm.IVpin
+    }
+    encrypting = false
+    await updateAccountAPI(patch)
+    if (!mounted || revision !== dataSourceRevision.value) return
+    accounts.updateAccount({ ...account, ...patch })
     drawerOpen.value = false
     message.success(t('账号已更新', 'Account updated'))
     emit('changed')
-  } catch {
-    message.error(t('更新失败，请检查服务器配置或稍后重试', 'Update failed. Check your server settings and try again.'))
+  } catch (error) {
+    message.error((encrypting || dataMode.value === 'local') && error instanceof Error ? error.message : t('更新失败，请检查服务器配置或稍后重试', 'Update failed. Check your server settings and try again.'))
   } finally {
     editSubmitting.value = false
   }
@@ -166,14 +221,16 @@ async function submitDelete() {
     || !deleteReady.value || drawerSubmitting.value) return
 
   deleteSubmitting.value = true
+  const revision = dataSourceRevision.value
   try {
     await deleteAccountAPI(id)
+    if (!mounted || revision !== dataSourceRevision.value) return
     accounts.removeAccount(id)
     drawerOpen.value = false
     message.success(t('账号已删除', 'Account deleted'))
     emit('changed')
-  } catch {
-    message.error(t('删除失败，请稍后重试', 'Deletion failed. Try again.'))
+  } catch (error) {
+    message.error(dataMode.value === 'local' && error instanceof Error ? error.message : t('删除失败，请稍后重试', 'Deletion failed. Try again.'))
   } finally {
     deleteSubmitting.value = false
   }
@@ -202,9 +259,10 @@ function selectAction(key: string | number) {
             <span class="entry-tag">{{ account.classify }}</span>
           </span>
         </div>
-        <p v-if="account.description?.trim()" class="entry-description">{{ account.description }}</p>
+        <p v-if="account.decryptionFailed" class="entry-description">{{ t('当前 AES 密钥不匹配，请选择对应密钥。原密文已保留。', 'The selected AES key does not match. Choose its matching key; the original ciphertext is preserved.') }}</p>
+        <p v-else-if="account.description?.trim()" class="entry-description">{{ account.description }}</p>
       </div>
-      <div class="entry-actions">
+      <div v-if="!account.decryptionFailed" class="entry-actions">
         <n-button size="small" secondary type="primary" @click="openDetails">
           <template #icon><Eye :size="16" /></template>
           {{ t('查看', 'View') }}
@@ -258,6 +316,12 @@ function selectAction(key: string | number) {
         :closable="!drawerSubmitting"
         :body-content-style="{ padding: '0' }"
       >
+        <template #header>
+          <div class="drawer-heading">
+            <span class="drawer-heading-title">{{ drawerTitle }}</span>
+            <span v-if="drawerMode === 'details' && account.id !== null" class="detail-id" :aria-label="t('账号 ID', 'Account ID')">ID: {{ account.id }}</span>
+          </div>
+        </template>
         <div v-if="drawerMode === 'details'" class="drawer-body">
           <div class="detail-heading">
             <h2>{{ accountName }}</h2>
@@ -309,6 +373,11 @@ function selectAction(key: string | number) {
               v-model:pin="editForm.pin"
               v-model:description="editForm.description"
               v-model:classify="editForm.classify"
+              :iv-acc="editForm.IVacc"
+              :iv-pin="editForm.IVpin"
+              :acc-disabled="!editableCredentials.acc"
+              :pin-disabled="!editableCredentials.pin"
+              @regenerate-iv="regenerateIv"
             />
           </n-form>
         </div>
@@ -479,6 +548,30 @@ function selectAction(key: string | number) {
   color: var(--pms-text);
   font-size: 22px;
   font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.drawer-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px 16px;
+  width: 100%;
+  min-width: 0;
+}
+
+.drawer-heading-title {
+  flex: 1 0 auto;
+}
+
+.detail-id {
+  margin-left: auto;
+  max-width: 100%;
+  color: var(--pms-muted);
+  font-family: Consolas, ui-monospace, monospace;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.5;
   overflow-wrap: anywhere;
 }
 

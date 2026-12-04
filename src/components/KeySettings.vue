@@ -1,9 +1,11 @@
 <script setup lang="ts">
-import { Eye, EyeOff, Plus, Save, Trash2 } from '@lucide/vue'
+import { Dices, Eye, EyeOff, Plus, Save, Trash2 } from '@lucide/vue'
 import { NButton, NCard, NInput, NRadio, NRadioGroup, useDialog, useMessage } from 'naive-ui'
-import { ref } from 'vue'
+import { ref, watch } from 'vue'
 import { t } from '@/preferences'
 import { store } from '@/stores/storeAuth'
+import { remoteRotationBlocksWrites } from '@/lib/rotationGuard'
+import KeyRotationSettings from './KeyRotationSettings.vue'
 
 const keysStorageKey = 'PMS_AESKEY_LIST'
 const selectedStorageKey = 'PMS_AESKEY_SELECTED'
@@ -15,6 +17,17 @@ let persistedKeys = readKeys()
 const keys = ref([...persistedKeys])
 const selectedIndex = ref(readSelectedIndex())
 const newKey = ref('')
+
+function refreshKeys() {
+  const removed = new Set(persistedKeys.filter(key => !keys.value.includes(key)))
+  const added = keys.value.filter(key => !persistedKeys.includes(key))
+  const selected = keys.value[selectedIndex.value]
+  persistedKeys = readKeys()
+  keys.value = [...persistedKeys.filter(key => !removed.has(key)), ...added.filter(key => !persistedKeys.includes(key))]
+  selectedIndex.value = keys.value.indexOf(selected ?? persistedKeys[readSelectedIndex()] ?? '')
+}
+watch(() => store.aesKeyList, refreshKeys)
+watch(() => store.aeskey, key => { selectedIndex.value = key ? keys.value.indexOf(key) : -1 })
 
 function readKeys() {
   try {
@@ -44,6 +57,7 @@ function addKeyOnEnter(event: KeyboardEvent) {
 }
 
 function addKey() {
+  if (remoteRotationBlocksWrites.value) return
   const key = newKey.value.trim()
   if (!key) return
   if (keys.value.includes(key)) {
@@ -56,7 +70,22 @@ function addKey() {
   if (selectedIndex.value < 0) selectedIndex.value = 0
 }
 
+function generateRandomKey() {
+  const bytes = new Uint8Array(32)
+  try {
+    if (!globalThis.crypto?.getRandomValues) throw new Error('Secure randomness unavailable')
+    globalThis.crypto.getRandomValues(bytes)
+    const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_'
+    newKey.value = Array.from(bytes, value => alphabet[value & 63]).join('')
+  } catch {
+    message.error(t('当前环境无法安全生成随机密钥，请手动输入。', 'Secure key generation is unavailable in this environment. Enter a key manually.'))
+  } finally {
+    bytes.fill(0)
+  }
+}
+
 function removeKey(index: number) {
+  if (remoteRotationBlocksWrites.value) return
   keys.value.splice(index, 1)
   if (selectedIndex.value === index) {
     selectedIndex.value = keys.value.length ? 0 : -1
@@ -66,6 +95,7 @@ function removeKey(index: number) {
 }
 
 function selectKey(index: number) {
+  if (remoteRotationBlocksWrites.value) return
   const key = keys.value[index]
   const persistedIndex = persistedKeys.indexOf(key)
   if (persistedIndex === -1) {
@@ -83,6 +113,7 @@ function selectKey(index: number) {
 }
 
 function handleSave() {
+  if (remoteRotationBlocksWrites.value) return
   const serialized = JSON.stringify(keys.value)
   try {
     const previousIndex = localStorage.getItem(selectedStorageKey)
@@ -104,13 +135,15 @@ function handleSave() {
 }
 
 function confirmReset() {
+  if (remoteRotationBlocksWrites.value) return
   dialog.warning({
     title: t('清除所有 AES 密钥？', 'Clear all AES keys?'),
-    content: t('将清除本机保存的 AES 密钥及其选择。', 'This removes the AES keys saved on this device and clears the selection.'),
+    content: t('将清除本机保存的 AES 密钥及其选择。账号密文会保留，读取对应条目仍需要原密钥，请先妥善保存密钥。', 'This removes the saved AES keys and selection. Account ciphertext is preserved, but reading each record still requires its original key. Keep the keys separately first.'),
     positiveText: t('清除密钥', 'Clear keys'),
     negativeText: t('取消', 'Cancel'),
     positiveButtonProps: { type: 'error' },
     onPositiveClick: () => {
+      if (remoteRotationBlocksWrites.value) return false
       try {
         localStorage.removeItem(keysStorageKey)
         localStorage.removeItem(selectedStorageKey)
@@ -147,6 +180,7 @@ function confirmReset() {
         {{ showKeys ? t('隐藏', 'Hide') : t('显示', 'Show') }}
       </n-button>
     </div>
+    <p class="key-note">{{ t('当前 AES 密钥用于新增本地账号和读取对应条目。不同密钥加密的账号会显示无法解密，选择其原密钥即可读取；切换不会自动重加密或覆盖已有账号。', 'The active AES key encrypts new local accounts and reads matching records. Accounts encrypted with another key appear as unreadable until their original key is selected. Switching keys does not re-encrypt or overwrite existing accounts.') }}</p>
 
     <n-radio-group
       v-if="keys.length"
@@ -155,6 +189,7 @@ function confirmReset() {
       role="radiogroup"
       :aria-label="t('用于解密的 AES 密钥', 'AES key for decryption')"
       class="aes-list"
+      :disabled="remoteRotationBlocksWrites"
       @update:value="selectKey"
     >
       <div v-for="(key, index) in keys" :key="key" class="key-row" :class="{ selected: selectedIndex === index }">
@@ -165,6 +200,7 @@ function confirmReset() {
           quaternary
           size="small"
           type="error"
+          :disabled="remoteRotationBlocksWrites"
           :aria-label="t(`移除密钥 ${index + 1}`, `Remove key ${index + 1}`)"
           @click="removeKey(index)"
         >
@@ -177,25 +213,32 @@ function confirmReset() {
     <div class="key-entry">
       <n-input
         v-model:value="newKey"
+        :disabled="remoteRotationBlocksWrites"
+        class="key-input"
         type="password"
         show-password-on="click"
         :input-props="{ 'aria-label': t('新 AES 密钥', 'New AES key'), autocomplete: 'off' }"
         :placeholder="t('输入新 AES 密钥', 'Enter a new AES key')"
         @keydown.enter="addKeyOnEnter"
       />
-      <n-button secondary type="primary" @click="addKey">
+      <n-button secondary :disabled="remoteRotationBlocksWrites" @click="generateRandomKey">
+        <template #icon><Dices :size="16" aria-hidden="true" /></template>
+        {{ t('随机生成', 'Generate random') }}
+      </n-button>
+      <n-button secondary type="primary" :disabled="remoteRotationBlocksWrites" @click="addKey">
         <template #icon><Plus :size="16" aria-hidden="true" /></template>
         {{ t('添加', 'Add') }}
       </n-button>
     </div>
     <div class="section-actions">
-      <n-button secondary @click="confirmReset">{{ t('清除密钥', 'Clear keys') }}</n-button>
-      <n-button type="primary" @click="handleSave">
+      <n-button secondary :disabled="remoteRotationBlocksWrites" @click="confirmReset">{{ t('清除密钥', 'Clear keys') }}</n-button>
+      <n-button type="primary" :disabled="remoteRotationBlocksWrites" @click="handleSave">
         <template #icon><Save :size="17" aria-hidden="true" /></template>
         {{ t('保存密钥', 'Save keys') }}
       </n-button>
     </div>
   </n-card>
+  <KeyRotationSettings @keys-changed="refreshKeys" />
 </template>
 
 <style scoped>
@@ -208,11 +251,14 @@ function confirmReset() {
   margin-bottom: 14px;
 }
 
-.key-heading p {
+.key-heading p,
+.key-note {
   margin: 0;
   color: var(--pms-muted);
   font-size: 13px;
 }
+
+.key-note { margin-bottom: 14px; line-height: 1.65; }
 
 .aes-list {
   display: grid;
@@ -254,10 +300,15 @@ function confirmReset() {
 
 .key-entry {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) auto auto;
   align-items: center;
   gap: 8px;
   margin-top: 12px;
+}
+
+@media (max-width: 520px) {
+  .key-entry { grid-template-columns: minmax(0, 1fr) auto; }
+  .key-input { grid-column: 1 / -1; }
 }
 
 .section-actions {

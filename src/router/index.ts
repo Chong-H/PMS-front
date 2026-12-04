@@ -11,7 +11,7 @@ const router = createRouter({
     { path: '/add-account', name: 'AddAccount', component: () => import('../views/AddAccount.vue') },
     { path: '/2fa', name: 'two-factor', component: () => import('../views/TwoFactorView.vue') },
     { path: '/settings', name: 'settings', component: settings },
-    { path: '/settings/:section(language|theme|server|keys)', name: 'settings-section', component: settings },
+    { path: '/settings/:section(security|language|theme|data|server|keys)', name: 'settings-section', component: settings },
     { path: '/splash-settings', name: 'splash-settings', component: () => import('../views/SplashSettings.vue') },
     { path: '/notice', name: 'notice', component: () => import('../views/NoticeView.vue') },
     { path: '/about', name: 'about', component: () => import('../views/AboutView.vue') },

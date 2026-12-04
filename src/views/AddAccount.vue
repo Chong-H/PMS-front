@@ -20,6 +20,9 @@
           v-model:description="form.description"
           v-model:classify="form.classify"
           :category-loading="categoryLoading"
+          :iv-acc="form.IVacc"
+          :iv-pin="form.IVpin"
+          @regenerate-iv="regenerateIv"
         >
           <template #passwordTools>
             <div class="generator">
@@ -47,15 +50,15 @@
 
 <script setup lang="ts">
 import { t } from '@/preferences'
-import { onBeforeUnmount, onMounted, reactive, ref } from 'vue';
+import { onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
 import { NButton, NCard, NForm, useMessage } from 'naive-ui';
 import { ArrowLeft, KeyRound, Plus } from '@lucide/vue';
 import AccountFields from '@/components/AccountFields.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import { addAccountAPI, getAllAccAPI } from '@/api';
 import { useAccDtosStore } from '@/stores/accDtos';
-import { store } from '@/stores/storeAuth';
-import { encrypt } from '@/stores/decode';
+import { accountEncryptionKey, canReadAccounts, dataMode, dataSourceRevision } from '@/dataMode';
+import { encrypt, encryptRotationField, generateIV, hashAesKey } from '@/stores/decode';
 import { RouterLink, useRouter } from 'vue-router';
 
 const router = useRouter();
@@ -67,7 +70,7 @@ const hasCachedAccounts = accounts.accDtos.length > 0 || accounts.restoreCache()
 let mounted = true;
 
 onMounted(async () => {
-  if (hasCachedAccounts || !store.apiBaseUrl.trim()) return;
+  if (hasCachedAccounts || !canReadAccounts.value) return;
   categoryLoading.value = true;
   try {
     const freshAccounts = await getAllAccAPI();
@@ -86,34 +89,62 @@ const form = reactive({
   pin: '',
   description: '',
   classify: '',
+  IVacc: createIv(),
+  IVpin: createIv(),
 });
+
+function createIv(): string {
+  try {
+    return generateIV();
+  } catch (error) {
+    message.error(error instanceof Error ? error.message : t('无法生成随机 IV', 'Could not generate a random IV'));
+    return '';
+  }
+}
+
+function regenerateIv(field: 'acc' | 'pin') {
+  if (submitting.value) return;
+  form[field === 'acc' ? 'IVacc' : 'IVpin'] = createIv();
+}
+
+watch(() => form.acc, () => regenerateIv('acc'), { flush: 'sync' });
+watch(() => form.pin, () => regenerateIv('pin'), { flush: 'sync' });
 
 async function handleSubmit() {
   if (submitting.value) return;
-  if (!store.aeskey) {
+  if (!accountEncryptionKey.value) {
     message.warning(t('请先在设置中选择 AES 密钥', 'Select an AES key in Settings first'));
     return;
   }
 
   submitting.value = true;
+  const revision = dataSourceRevision.value;
+  let encrypting = true;
   try {
-    // acc / pin 使用纯 AES key 加密后写入后端；description 为明文不加密
+    const key = accountEncryptionKey.value;
+    const encryptField = dataMode.value === 'remote' ? encryptRotationField : encrypt;
+    // Local mode also encrypts all fields together before persisting the vault.
     const entry = {
       web: form.web || null,
-      acc: form.acc ? encrypt(form.acc, store.aeskey) : null,
-      pin: form.pin ? encrypt(form.pin, store.aeskey) : null,
+      acc: encryptField(form.acc, key, form.IVacc),
+      pin: encryptField(form.pin, key, form.IVpin),
+      IVacc: form.IVacc,
+      IVpin: form.IVpin,
       description: form.description || null,
       classify: form.classify || null,
+      ...(dataMode.value === 'remote' ? { keyhash: hashAesKey(key) } : {}),
     };
+    encrypting = false;
     const id = await addAccountAPI(entry);
+    if (!mounted || revision !== dataSourceRevision.value) return;
     if (id > 0 && (accounts.accDtos.length > 0 || accounts.restoreCache())) {
       accounts.replaceAccounts([...accounts.accDtos.filter(account => account.id !== id), { ...entry, id }]);
     }
     message.success(t('账号已保存', 'Account saved'));
     handleReset();
     void router.push('/Browse');
-  } catch {
-    message.error(t('新增失败，请检查服务器配置或稍后重试', 'Could not save the account. Check your server settings and try again.'));
+  } catch (error) {
+    message.error((encrypting || dataMode.value === 'local') && error instanceof Error ? error.message : t('新增失败，请检查服务器配置或稍后重试', 'Could not save the account. Check your server settings and try again.'));
   } finally {
     submitting.value = false;
   }
@@ -185,6 +216,8 @@ function handleReset() {
   form.pin = '';
   form.description = '';
   form.classify = '';
+  form.IVacc = createIv();
+  form.IVpin = createIv();
 }
 </script>
 

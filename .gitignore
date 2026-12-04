@@ -28,3 +28,7 @@ coverage
 *.sw?
 
 *.tsbuildinfo
+
+# Python release tooling caches
+__pycache__/
+*.py[cod]

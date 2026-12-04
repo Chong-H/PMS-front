@@ -2,12 +2,20 @@
 import { computed, ref, watch } from 'vue'
 import { RouterLink, RouterView, useRoute } from 'vue-router'
 import { Fingerprint, FolderOpen, House, Info, Search, Settings, Timer } from '@lucide/vue'
-import { darkTheme, dateEnUS, dateZhCN, enUS, NButton, NConfigProvider, NDialogProvider, NMessageProvider, zhCN } from 'naive-ui'
+import { darkTheme, dateEnUS, dateZhCN, enUS, NAlert, NButton, NConfigProvider, NDialogProvider, NMessageProvider, zhCN } from 'naive-ui'
 import { blackGreenThemeOverrides, lightGreenThemeOverrides } from '@/theme'
 import { language, t, theme } from '@/preferences'
 import { exitLockedApp, launchState, verifyStartup } from '@/startup'
 import AppSplash from '@/components/AppSplash.vue'
 import appConfig from '../src-tauri/tauri.conf.json'
+import { dataMode, dataSourceRevision, localDataLoading } from '@/dataMode'
+import { localVaultReadError, localVaultUnreadableCount } from '@/lib/localVault'
+import SecurityChallenge from '@/components/SecurityChallenge.vue'
+import AppVerificationChallenge from '@/components/AppVerificationChallenge.vue'
+import { appVerificationChallenge } from '@/lib/appVerification'
+import { refreshRotationState } from '@/lib/keyRotation'
+import { remoteRotationBlocksWrites } from '@/lib/rotationGuard'
+import { store } from '@/stores/storeAuth'
 
 const appName = appConfig.productName
 
@@ -22,6 +30,12 @@ const isDark = computed(() => theme.value === 'dark')
 const route = useRoute()
 const content = ref<HTMLElement | null>(null)
 const inSettings = computed(() => route.path === '/settings' || route.path.startsWith('/settings/'))
+
+// Recover the write guard on every launch, including a direct link to an editor.
+// Do not read account-related storage before startup verification has completed.
+watch([launchState, () => store.apiBaseUrl, dataMode], () => {
+  if (launchState.value === 'ready') refreshRotationState()
+}, { immediate: true, flush: 'sync' })
 
 watch(() => route.path, () => {
   content.value?.scrollTo({ top: 0 })
@@ -41,14 +55,16 @@ watch(() => route.path, () => {
         <Transition name="splash">
           <AppSplash v-if="launchState === 'splash'" @complete="verifyStartup" />
         </Transition>
+        <SecurityChallenge v-if="launchState === 'ready'" />
+        <AppVerificationChallenge v-if="launchState !== 'splash'" />
         <main v-if="launchState !== 'splash' && launchState !== 'ready'" class="launch-lock">
           <div class="lock-panel">
             <span class="lock-icon"><Fingerprint :size="36" aria-hidden="true" /></span>
             <h1>{{ t('解锁', 'Unlock') }} {{ appName }}</h1>
             <p role="status" aria-live="polite">
-              <template v-if="launchState === 'verifying'">{{ t('请完成系统身份验证。', 'Verify your identity in the system prompt.') }}</template>
+              <template v-if="launchState === 'verifying'">{{ appVerificationChallenge ? t('请绘制手势或选择系统验证。', 'Draw your pattern or choose system verification.') : t('请在系统窗口完成验证：安卓使用指纹，Windows 使用系统解锁。', 'Complete system verification: fingerprint on Android, system unlock on Windows.') }}</template>
               <template v-else-if="launchState === 'cancelled'">{{ t('验证已取消，账号库仍处于锁定状态。', 'Verification was cancelled. Your vault is locked.') }}</template>
-              <template v-else>{{ t('暂时无法完成验证。请检查设备的解锁设置后重试。', 'Verification is unavailable. Check your device unlock settings and try again.') }}</template>
+              <template v-else>{{ t('验证暂不可用。请重试手势，或检查系统指纹、Windows Hello 设置。', 'Verification is unavailable. Retry your pattern, or check fingerprint and Windows Hello settings.') }}</template>
             </p>
             <div v-if="launchState !== 'verifying'" class="lock-actions">
               <n-button round type="primary" @click="verifyStartup">{{ t('重新验证', 'Try again') }}</n-button>
@@ -102,7 +118,21 @@ watch(() => route.path, () => {
 
           <main ref="content" id="app-content" class="app-content" tabindex="-1">
             <div class="content-frame">
-              <RouterView />
+              <RouterLink to="/settings/data" class="data-mode-status">
+                <span class="mode-dot" :class="{ local: dataMode === 'local' }" aria-hidden="true"></span>
+                {{ dataMode === 'local' ? t('纯本地模式', 'Local mode') : t('远端模式', 'Remote mode') }}
+                <span v-if="dataMode === 'local'">· {{ localDataLoading ? t('正在读取', 'Reading') : t('使用当前 AES 密钥', 'Using the selected AES key') }}</span>
+              </RouterLink>
+              <n-alert v-if="remoteRotationBlocksWrites" type="warning" class="local-data-notice">
+                {{ t('此服务器有未结束的密钥轮换，普通修改已暂停。', 'This server has an unfinished key rotation. Ordinary edits are paused.') }}
+                <RouterLink to="/settings/keys">{{ t('继续核对或手动恢复', 'Continue verification or restore manually') }}</RouterLink>
+              </n-alert>
+              <n-alert v-if="dataMode === 'local' && localVaultReadError && !inSettings" type="error" class="local-data-notice">{{ localVaultReadError }}</n-alert>
+              <n-alert v-else-if="dataMode === 'local' && localVaultUnreadableCount && !inSettings" type="info" class="local-data-notice">{{ t(
+                '有 ' + localVaultUnreadableCount + ' 条记录无法使用当前 AES 密钥解密。可选择对应密钥，原密文会保留。',
+                localVaultUnreadableCount + ' records cannot be decrypted with the selected AES key. Select their matching key; the original ciphertext is preserved.',
+              ) }}</n-alert>
+              <RouterView :key="inSettings ? 'settings' : dataMode + ':' + dataSourceRevision" />
             </div>
           </main>
 
@@ -128,6 +158,11 @@ watch(() => route.path, () => {
 </template>
 
 <style scoped>
+.data-mode-status { display: flex; align-items: center; gap: 7px; width: fit-content; margin-bottom: 18px; color: var(--pms-muted); font-size: 12px; text-decoration: none; }
+.data-mode-status:hover { color: var(--pms-accent); }
+.mode-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--pms-muted); }
+.mode-dot.local { background: var(--pms-accent); }
+.local-data-notice { margin-bottom: 18px; }
 .splash-leave-active {
   pointer-events: none;
   transition: opacity 230ms ease-out;

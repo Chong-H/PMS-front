@@ -14,7 +14,7 @@ use windows::{
 use windows_future::IAsyncOperation;
 
 // Start WinRT operations on the window's COM-initialized UI thread, then await off-thread.
-async fn on_ui<T: Send + 'static>(
+pub(crate) async fn on_ui<T: Send + 'static>(
     window: &WebviewWindow,
     start: impl FnOnce() -> WinResult<T> + Send + 'static,
 ) -> WinResult<T> {

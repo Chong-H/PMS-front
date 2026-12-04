@@ -1,0 +1,42 @@
+{
+  "version": "2.4.0",
+  "directory": "/NVMe硬盘/PassEPEE/2.4版本",
+  "url": "http://192.168.10.1:5244/NVMe%E7%A1%AC%E7%9B%98/PassEPEE/2.4%E7%89%88%E6%9C%AC",
+  "verifiedFiles": [
+    {
+      "name": "PassEPEE_密码管理_2.4.0_安卓.apk",
+      "bytes": 72325488,
+      "sha256": "72dcdd388a490cab153b99cb0e49f15a24946ee2ec161abaed868b64b4c8a1f2"
+    },
+    {
+      "name": "PassEPEE_2.4.0_x64-setup.exe",
+      "bytes": 10701451,
+      "sha256": "2cf56e8107fbd6289fd5ad5b5941d61f2d7ec46d0535c7e5bf784e971b89b7ff"
+    },
+    {
+      "name": "PassEPEE_2.4.0_x64_en-US.msi",
+      "bytes": 11722752,
+      "sha256": "2a345e408b8f560f17185ec0ce0d0a12cc453ced241be6d361e8a305d5a7005d"
+    },
+    {
+      "name": "PassEPEE_2.4.0_web.zip",
+      "bytes": 8537116,
+      "sha256": "38019d9cf6c10d178684b0c2f4c77a28f89dadc58b90f7dc38b33cca39bde777"
+    },
+    {
+      "name": "发布说明.md",
+      "bytes": 3951,
+      "sha256": "fe244b766e866416b4cf07fe2f1fe5298cc2c0fec389dd953d0e00878b157833"
+    },
+    {
+      "name": "release-manifest.json",
+      "bytes": 1821,
+      "sha256": "28dd73996d67516e57245a0fec4e7b7ca80772c1469d19508552a3f6db407335"
+    },
+    {
+      "name": "SHA256SUMS.txt",
+      "bytes": 560,
+      "sha256": "3d99a8852d7a971f0b1fc048ae175e127d8cbd695abc87118daa1e9ee7fc2a13"
+    }
+  ]
+}
